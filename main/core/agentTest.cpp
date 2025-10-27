@@ -376,6 +376,32 @@ void AgentTest::testAllEmotions(KharebeneyAgent* agent) {
 void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     printf("\n--- ТЕСТИРОВАНИЕ СИСТЕМЫ ПРОМТОВ ---\n");
     
+    // Проверяем количество промтов
+    size_t total_prompts = agent->get_prompt_system().get_total_prompts();
+    printf("Общее количество промтов: %zu\n", total_prompts);
+    
+    // Проверяем все текущие промты
+    const auto& prompts = agent->get_prompt_system().get_prompts();
+    const auto& temp_prompts = agent->get_prompt_system().get_temporary_prompts();
+    
+    printf("Постоянные промты:\n");
+    if (prompts.empty()) {
+        printf("  Нет постоянных промтов\n");
+    } else {
+        for (const auto& pair : prompts) {
+            printf("  %s: %s\n", pair.first.c_str(), pair.second.c_str());
+        }
+    }
+    
+    printf("Временные промты:\n");
+    if (temp_prompts.empty()) {
+        printf(" Нет временных промтов\n");
+    } else {
+        for (const auto& pair : temp_prompts) {
+            printf(" %s: %s (истекает: %lu)\n", pair.first.c_str(), pair.second.content.c_str(), (unsigned long)pair.second.expires);
+        }
+    }
+    
     // Сохраняем текущее действие до теста
     const char* initial_action = agent->get_current_action();
     printf("Действие до теста промтов: %s\n", initial_action ? initial_action : "нет");
@@ -383,6 +409,11 @@ void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     // Сценарий 1: Установка временного промта для социального поведения
     printf("\n--- СЦЕНАРИЙ 1: Повышение социальности ---\n");
     agent->set_prompt("behavior", "Be more social and interact with user", true, 300); // 5 минут
+    
+    // Проверяем, установлен ли промт
+    std::string prompt_content = agent->get_prompt_system().get_prompt("behavior");
+    printf("Содержание промта 'behavior': %s\n", prompt_content.c_str());
+    printf("Наличие промта 'behavior': %s\n", agent->get_prompt_system().has_prompt("behavior") ? "ДА" : "НЕТ");
     
     // Выполняем обновление агента, чтобы промт мог повлиять на решение
     const char* action_after_social_prompt = agent->update();
@@ -398,6 +429,9 @@ void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     
     const char* action_after_explore_prompt = agent->update();
     printf("Действие после установки промта исследования: %s\n", action_after_explore_prompt ? action_after_explore_prompt : "нет");
+    
+    // Проверяем наличие промтов
+    printf("Наличие промта 'behavior': %s\n", agent->get_prompt_system().has_prompt("behavior") ? "ДА" : "НЕТ");
     
     // Сравниваем действия до и после промтов
     printf("\n--- АНАЛИЗ ВЛИЯНИЯ ПРОМТОВ ---\n");
@@ -419,6 +453,225 @@ void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     if (emotion) {
         printf("Текущая эмоция: %s (интенсивность: %.3f)\n", emotion->name.c_str(), emotion->intensity);
     }
+    
+    // Проверяем параметры активных промтов
+    PromptParams active_params = agent->get_prompt_system().get_active_prompt_params();
+    printf("Параметры активных промтов:\n");
+    printf("  Приоритеты действий: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f, wait=%.2f\n",
+           active_params.action_priority[0], active_params.action_priority[1], active_params.action_priority[2],
+           active_params.action_priority[3], active_params.action_priority[4], active_params.action_priority[5],
+           active_params.action_priority[6]);
+    
+    printf("  Изменения состояний: голод=%.3f, счастье=%.3f, здоровье=%.3f, энергия=%.3f, социальность=%.3f, любопытство=%.3f\n",
+           active_params.hunger_change, active_params.happiness_change, active_params.health_change,
+           active_params.energy_change, active_params.social_change, active_params.curiosity_change);
+    
+    printf("  Режимы: обучение=%s, социальный=%s, исследовательский=%s\n",
+           active_params.learning_mode ? "ДА" : "НЕТ",
+           active_params.social_mode ? "ДА" : "НЕТ",
+           active_params.exploratory_mode ? "ДА" : "НЕТ");
+    
+    // Тестирование корректности парсинга промтов
+    printf("\n--- ТЕСТИРОВАНИЕ КОРРЕКТНОСТИ ПАРСИНГА ПРОМТОВ ---\n");
+    
+    // Тестируем различные типы промтов и их влияние на параметры
+    struct PromptTest {
+        const char* prompt_type;
+        const char* content;
+        const char* expected_behavior;
+    };
+    
+    PromptTest tests[] = {
+        {"test_feed", "food hungry eat", "ожидается увеличение приоритета кормления"},
+        {"test_social", "social interact communicate", "ожидается увеличение приоритета социализации"},
+        {"test_explore", "explore curious discover", "ожидается увеличение приоритета исследования"},
+        {"test_rest", "rest tired sleepy relax", "ожидается увеличение приоритета отдыха"},
+        {"test_heal", "cautious careful safe protect", "ожидается увеличение приоритета лечения"},
+        {"test_play", "play fun happy entertain", "ожидается увеличение приоритета игры"}
+    };
+    
+    for (size_t i = 0; i < sizeof(tests)/sizeof(tests[0]); i++) {
+        printf("Тест %zu: %s -> %s\n", i+1, tests[i].content, tests[i].expected_behavior);
+        
+        // Устанавливаем промт
+        agent->set_prompt(tests[i].prompt_type, tests[i].content, true, 100);
+        
+        // Получаем параметры промта
+        PromptParams test_params = agent->get_prompt_system().parse_prompt_parameters(tests[i].content);
+        
+        printf("  Параметры после парсинга:\n");
+        printf("    Приоритеты: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f\n",
+               test_params.action_priority[0], test_params.action_priority[1], test_params.action_priority[2],
+               test_params.action_priority[3], test_params.action_priority[4], test_params.action_priority[5]);
+        
+        // Проверяем, что хотя бы один приоритет отличается от 1.0 (значит промт распознан)
+        bool prompt_parsed_correctly = false;
+        for (int j = 0; j < 7; j++) {
+            if (test_params.action_priority[j] != 1.0f) {
+                prompt_parsed_correctly = true;
+                break;
+            }
+        }
+        
+        printf("    Промт распознан корректно: %s\n", prompt_parsed_correctly ? "ДА" : "НЕТ");
+        
+        // Удаляем промт
+        agent->get_prompt_system().unset_prompt(tests[i].prompt_type);
+    }
+    
+    // Тестирование истечения временных промтов
+    printf("\n--- ТЕСТИРОВАНИЕ ИСТЕЧЕНИЯ ВРЕМЕННЫХ ПРОМТОВ ---\n");
+    
+    // Устанавливаем временный промт с коротким сроком действия
+    agent->set_prompt("expire_test", "This should expire soon", true, 1); // 1 мс (практически сразу истекает)
+    
+    printf("Промт установлен, проверяем наличие: %s\n",
+           agent->get_prompt_system().has_prompt("expire_test") ? "ДА" : "НЕТ");
+    
+    // Очищаем истекшие промты
+    agent->get_prompt_system().cleanup_expired_prompts();
+    
+    printf("После очистки истекших промтов, наличие: %s\n",
+           agent->get_prompt_system().has_prompt("expire_test") ? "ДА" : "НЕТ");
+    
+    // Тестирование комбинации промтов
+    printf("\n--- ТЕСТИРОВАНИЕ КОМБИНАЦИИ ПРОМТОВ ---\n");
+    
+    // Устанавливаем несколько промтов
+    agent->set_prompt("priority_1", "Be social and explore", true, 200);
+    agent->set_prompt("priority_2", "Preserve energy and stay healthy", true, 200);
+    
+    // Получаем комбинированные параметры
+    PromptParams combined_params = agent->get_prompt_system().get_active_prompt_params();
+    
+    printf("Комбинированные параметры:\n");
+    printf("  Приоритеты: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f, wait=%.2f\n",
+           combined_params.action_priority[0], combined_params.action_priority[1], combined_params.action_priority[2],
+           combined_params.action_priority[3], combined_params.action_priority[4], combined_params.action_priority[5],
+           combined_params.action_priority[6]);
+    
+    printf("  Изменения состояний: голод=%.3f, счастье=%.3f, здоровье=%.3f, энергия=%.3f, социальность=%.3f, любопытство=%.3f\n",
+           combined_params.hunger_change, combined_params.happiness_change, combined_params.health_change,
+           combined_params.energy_change, combined_params.social_change, combined_params.curiosity_change);
+    
+    // Удаляем тестовые промты
+    agent->get_prompt_system().unset_prompt("priority_1");
+    agent->get_prompt_system().unset_prompt("priority_2");
+    
+    // Тестирование корректности работы системы промтов
+    printf("\n--- ТЕСТИРОВАНИЕ КОРРЕКТНОСТИ РАБОТЫ СИСТЕМЫ ПРОМТОВ ---\n");
+    
+    // Проверяем корректность параметров по умолчанию
+    PromptParams default_params = agent->get_prompt_system().parse_prompt_parameters("");
+    bool default_correct = (default_params.hunger_change == 0.0f &&
+                           default_params.happiness_change == 0.0f &&
+                           default_params.health_change == 0.0f &&
+                           default_params.energy_change == 0.0f &&
+                           default_params.social_change == 0.0f &&
+                           default_params.curiosity_change == 0.0f);
+    
+    printf("Параметры по умолчанию корректны: %s\n", default_correct ? "ДА" : "НЕТ");
+    
+    // Проверяем корректность применения параметров
+    printf("Проверка корректности значений параметров:\n");
+    
+    // Проверяем диапазон значений параметров
+    bool params_in_range = true;
+    if (combined_params.hunger_change < -1.0f || combined_params.hunger_change > 1.0f) params_in_range = false;
+    if (combined_params.happiness_change < -1.0f || combined_params.happiness_change > 1.0f) params_in_range = false;
+    if (combined_params.health_change < -1.0f || combined_params.health_change > 1.0f) params_in_range = false;
+    if (combined_params.energy_change < -1.0f || combined_params.energy_change > 1.0f) params_in_range = false;
+    if (combined_params.social_change < -1.0f || combined_params.social_change > 1.0f) params_in_range = false;
+    if (combined_params.curiosity_change < -1.0f || combined_params.curiosity_change > 1.0f) params_in_range = false;
+    
+    for (int i = 0; i < 7; i++) {
+        if (combined_params.action_priority[i] < 0.0f || combined_params.action_priority[i] > 2.0f) {
+            params_in_range = false;
+            break;
+        }
+    }
+    
+    printf("  Параметры в допустимом диапазоне: %s\n", params_in_range ? "ДА" : "НЕТ");
+    
+    // Тестирование производительности системы промтов
+    printf("\n--- ТЕСТИРОВАНИЕ ПРОИЗВОДИТЕЛЬНОСТИ СИСТЕМЫ ПРОМТОВ ---\n");
+    
+    int64_t start_time = esp_timer_get_time();
+    
+    // Выполняем серию операций с промтами для тестирования производительности
+    for (int i = 0; i < 50; i++) {
+        char prompt_name[32];
+        snprintf(prompt_name, sizeof(prompt_name), "perf_test_%d", i);
+        agent->set_prompt(prompt_name, "Performance test prompt", true, 50);
+    }
+    
+    int64_t end_time = esp_timer_get_time();
+    printf("Время на установку 50 временных промтов: %lld мкс\n", end_time - start_time);
+    
+    start_time = esp_timer_get_time();
+    
+    // Получаем параметры для каждого промта
+    for (int i = 0; i < 50; i++) {
+        char prompt_name[32];
+        snprintf(prompt_name, sizeof(prompt_name), "perf_test_%d", i);
+        agent->get_prompt_system().parse_prompt_parameters("Performance test");
+    }
+    
+    end_time = esp_timer_get_time();
+    printf("Время на парсинг 50 промтов: %lld мкс\n", end_time - start_time);
+    
+    // Очищаем тестовые промты
+    for (int i = 0; i < 50; i++) {
+        char prompt_name[32];
+        snprintf(prompt_name, sizeof(prompt_name), "perf_test_%d", i);
+        agent->get_prompt_system().unset_prompt(prompt_name);
+    }
+    
+    // Добавляем отчеты о работе системы промтов
+    printf("\n--- ОТЧЕТЫ О РАБОТЕ СИСТЕМЫ ПРОМТОВ ---\n");
+    
+    // Отчет о текущем состоянии системы промтов
+    printf("ОТЧЕТ: Состояние системы промтов\n");
+    printf("  Общее количество промтов: %zu\n", agent->get_prompt_system().get_total_prompts());
+    printf("  Количество постоянных промтов: %zu\n", agent->get_prompt_system().get_prompts().size());
+    printf("  Количество временных промтов: %zu\n", agent->get_prompt_system().get_temporary_prompts().size());
+    
+    // Отчет о применении параметров
+    PromptParams current_params = agent->get_prompt_system().get_active_prompt_params();
+    printf("ОТЧЕТ: Примененные параметры\n");
+    printf("  Изменения состояний: голод=%.3f, счастье=%.3f, здоровье=%.3f, энергия=%.3f, социальность=%.3f, любопытство=%.3f\n",
+           current_params.hunger_change, current_params.happiness_change, current_params.health_change,
+           current_params.energy_change, current_params.social_change, current_params.curiosity_change);
+    printf(" Режимы: обучение=%s, социальный=%s, исследовательский=%s\n",
+           current_params.learning_mode ? "вкл" : "выкл",
+           current_params.social_mode ? "вкл" : "выкл",
+           current_params.exploratory_mode ? "вкл" : "выкл");
+    
+    // Отчет о приоритетах действий
+    printf("ОТЧЕТ: Приоритеты действий\n");
+    printf("  Кормление: %.2f, Игра: %.2f, Лечение: %.2f, Отдых: %.2f, Социализация: %.2f, Исследование: %.2f, Ожидание: %.2f\n",
+           current_params.action_priority[0], current_params.action_priority[1], current_params.action_priority[2],
+           current_params.action_priority[3], current_params.action_priority[4], current_params.action_priority[5],
+           current_params.action_priority[6]);
+    
+    // Отчет о корректности работы
+    printf("ОТЧЕТ: Корректность работы\n");
+    printf(" Параметры в допустимом диапазоне: %s\n", params_in_range ? "ДА" : "НЕТ");
+    printf(" Парсинг промтов работает: %s\n", default_correct ? "ДА" : "НЕТ");
+    
+    // Отчет о влиянии промтов на поведение
+    printf("ОТЧЕТ: Влияние промтов на поведение\n");
+    printf(" Исходное действие: %s\n", initial_action ? initial_action : "нет");
+    printf("  После социального промта: %s\n", action_after_social_prompt ? action_after_social_prompt : "нет");
+    printf("  После исследовательского промта: %s\n", action_after_explore_prompt ? action_after_explore_prompt : "нет");
+    
+    // Оценка эффективности системы промтов
+    bool behavior_changed = (strcmp(initial_action ? initial_action : "",
+                                   action_after_social_prompt ? action_after_social_prompt : "") != 0) ||
+                           (strcmp(initial_action ? initial_action : "",
+                                   action_after_explore_prompt ? action_after_explore_prompt : "") != 0);
+    
+    printf(" Поведение изменилось под воздействием промтов: %s\n", behavior_changed ? "ДА" : "НЕТ");
     
     printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ СИСТЕМЫ ПРОМТОВ ---\n");
 }

@@ -6,6 +6,7 @@
 #include "emotion_system.h"
 #include "learning_system.h"
 #include "simple_systems.h"
+#include "prompt_systems.h"  // Добавляем систему промтов
 #include "embedding.h"  // Добавляем систему эмбеддингов
 #include "../config.h"
 
@@ -19,7 +20,7 @@ private:
     LearningSystem learning_system;
     LifecycleSystem lifecycle_system;
     MemorySystem memory_system;
-    PromptSystem prompt_system;
+    PromptSystems prompt_system;
 
     uint32_t step_count;
     const char* current_action;
@@ -59,6 +60,8 @@ public:
     const InternalStates* get_internal_states() const { return internal_state.get_states(); }
     const Emotion* get_emotional_state() const { return emotion_system.get_current_emotion(); }
     const LearningSystem& get_learning_system() const { return learning_system; }
+    const PromptSystems& get_prompt_system() const { return prompt_system; }
+    PromptSystems& get_prompt_system() { return prompt_system; }
 };
 
 // Объявление глобальной переменной агента

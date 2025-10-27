@@ -97,7 +97,7 @@ int DecisionEngine::select_action(const float* states, bool* is_exploration) con
     } else {
         // Наилучшее действие на основе Q-таблицы
         int best_action = 0;
-        float best_value = 0.0f;
+        float best_value = -1.0f;  // Инициализируем отрицательным значением
 
         for (int a = 0; a < 7; a++) {
             float action_value = 0.0f;
@@ -117,13 +117,61 @@ int DecisionEngine::select_action(const float* states, bool* is_exploration) con
 
 const char* DecisionEngine::decide(const float* states, const float* sensor_data,
                                   const float* weights, const char* emotional_state) {
-    // Используем Q-learning для выбора действия
-    bool is_exploration;
-    int action_idx = select_action(states, &is_exploration);
-
-    // Возвращаем строку действия по индексу
+    // Массив названий действий
     const char* actions[] = {"feed", "play", "heal", "rest", "socialize", "explore", "wait"};
-    return actions[action_idx];
+    
+    // Определяем индекс действия на основе весов и состояний
+    float rand_val = (float)rand() / RAND_MAX;
+    bool is_exploration = (rand_val < exploration_rate);
+
+    if (is_exploration) {
+        // Случайное действие (исследование)
+        return actions[rand() % 7];
+    } else {
+        // Наилучшее действие на основе весов и текущих состояний
+        int best_action = 0;
+        float best_value = -1.0f;
+        
+        for (int a = 0; a < 7; a++) {
+            // Базовая ценность действия - комбинация веса и влияния эмоций
+            float action_value = weights[a];
+            
+            // Учитываем влияние эмоционального состояния
+            if (emotional_state) {
+                if (strcmp(emotional_state, "joy") == 0 || strcmp(emotional_state, "excitement") == 0) {
+                    if (a == 1 || a == 5) action_value *= 1.2f; // play, explore
+                } else if (strcmp(emotional_state, "anger") == 0) {
+                    if (a == 2) action_value *= 1.2f; // heal
+                } else if (strcmp(emotional_state, "fear") == 0) {
+                    if (a == 2 || a == 3) action_value *= 1.2f; // heal, rest
+                } else if (strcmp(emotional_state, "loneliness") == 0) {
+                    if (a == 4) action_value *= 1.5f; // socialize
+                }
+            }
+            
+            // Учитываем текущие состояния
+            if (states) {
+                // Если голод высокий, увеличиваем приоритет кормления
+                if (a == 0 && states[0] > 0.7f) action_value *= 1.5f; // feed
+                // Если здоровье низкое, увеличиваем приоритет исцеления
+                if (a == 2 && states[2] < 0.3f) action_value *= 1.5f; // heal
+                // Если энергия низкая, увеличиваем приоритет отдыха
+                if (a == 3 && states[3] < 0.3f) action_value *= 1.4f; // rest
+                // Если социальность низкая, увеличиваем приоритет общения
+                if (a == 4 && states[4] < 0.3f) action_value *= 1.3f; // socialize
+                // Если любопытство высокое, увеличиваем приоритет исследования
+                if (a == 5 && states[5] > 0.7f) action_value *= 1.2f; // explore
+            }
+            
+            if (action_value > best_value) {
+                best_value = action_value;
+                best_action = a;
+            }
+        }
+
+        // Возвращаем строку действия по индексу
+        return actions[best_action];
+    }
 }
 
 // LifecycleSystem
@@ -269,74 +317,6 @@ void MemorySystem::get_memory_summary(uint32_t* total, uint32_t* ret, uint32_t* 
     *cons = consolidations;
 }
 
-// PromptSystem
-PromptSystem::PromptSystem() : max_prompts(MAX_PROMPTS) {}
-
-void PromptSystem::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration) {
-    if (temporary) {
-        TemporaryPrompt prompt;
-        prompt.content = content;
-        prompt.expires = (esp_timer_get_time() / 1000) + duration;
-        temporary_prompts[prompt_type] = prompt;
-    } else {
-        prompts[prompt_type] = content;
-
-        if (prompts.size() > max_prompts) {
-            // Удаляем старый промт
-            auto it = prompts.begin();
-            prompts.erase(it);
-        }
-    }
-}
-
-std::string PromptSystem::generate_combined_prompt(const float* states, const char* emotional_state,
-                                                 const std::vector<std::string>* learning_recommendations) {
-    std::string result;
-
-    // Базовые промты
-    for (const auto& pair : prompts) {
-        result += pair.second + " ";
-    }
-
-    // Временные промты
-    uint32_t current_time = esp_timer_get_time() / 1000;
-    std::vector<std::string> expired;
-
-    for (const auto& pair : temporary_prompts) {
-        if (pair.second.expires > current_time) {
-            result += pair.second.content + " ";
-        } else {
-            expired.push_back(pair.first);
-        }
-    }
-
-    // Удаляем истекшие
-    for (const auto& key : expired) {
-        temporary_prompts.erase(key);
-    }
-
-    return result;
-}
-
-void PromptSystem::optimize_prompts() {
-    // Удаляем истекшие временные промты
-    uint32_t current_time = esp_timer_get_time() / 1000;
-    std::vector<std::string> expired;
-
-    for (const auto& pair : temporary_prompts) {
-        if (pair.second.expires <= current_time) {
-            expired.push_back(pair.first);
-        }
-    }
-
-    for (const auto& key : expired) {
-        temporary_prompts.erase(key);
-    }
-}
-
-size_t PromptSystem::get_total_prompts() const {
-    return prompts.size() + temporary_prompts.size();
-}
 
 // Добавляем методы сериализации и десериализации для MemorySystem
 size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {

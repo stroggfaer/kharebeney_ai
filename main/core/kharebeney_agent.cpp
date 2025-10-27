@@ -13,10 +13,6 @@ KharebeneyAgent::KharebeneyAgent() :
     last_update_time(esp_timer_get_time() / 1000),
     save_interval(SAVE_INTERVAL)
 {
-    // Устанавливаем базовые промты
-    set_prompt("personality", "You are a smart AI agent for ESP32-S3.");
-    set_prompt("behavior", "You are optimized for microcontroller operation.");
-
     printf("KharebeneyAgent initialized\n");
 }
 
@@ -55,17 +51,20 @@ const char* KharebeneyAgent::decide_enhanced() {
     const Emotion* emotional_state = emotion_system.get_current_emotion();
     std::vector<std::string> learning_recommendations = learning_system.get_recommendations();
 
-    // Генерируем комбинированный промт
-    std::string combined_prompt = prompt_system.generate_combined_prompt(
-        (const float*)states, emotional_state ? emotional_state->name.c_str() : "neutral",
-        &learning_recommendations
-    );
+    // Получаем параметры активных промтов
+    PromptParams prompt_params = prompt_system.get_active_prompt_params();
 
     // Получаем веса действий
     const float* action_weights = decision_engine.get_action_weights();
 
-    // Принимаем решение
-    return decision_engine.decide((const float*)states, nullptr, action_weights,
+    // Модифицируем веса действий на основе параметров промтов
+    float modified_weights[7];
+    for (int i = 0; i < 7; i++) {
+        modified_weights[i] = action_weights[i] * prompt_params.action_priority[i];
+    }
+
+    // Принимаем решение с учетом модифицированных весов
+    return decision_engine.decide((const float*)states, nullptr, modified_weights,
                                  emotional_state ? emotional_state->name.c_str() : "neutral");
 }
 
@@ -368,16 +367,12 @@ bool KharebeneyAgent::reset_knowledge_base() {
     learning_system = LearningSystem();
     lifecycle_system = LifecycleSystem();
     memory_system = MemorySystem();
-    prompt_system = PromptSystem();
+    prompt_system = PromptSystems();
 
     // Сброс внутренних переменных
     step_count = 0;
     current_action = nullptr;
     last_update_time = esp_timer_get_time() / 1000;
-
-    // Установка начальных промтов
-    set_prompt("personality", "You are a smart AI agent for ESP32-S3.");
-    set_prompt("behavior", "You are optimized for microcontroller operation.");
 
     printf("Knowledge base reset complete\n");
     return true;

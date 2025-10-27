@@ -98,25 +98,6 @@ public:
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
 };
 
-// PromptSystem
-typedef struct {
-    std::string content;
-    uint32_t expires;
-} TemporaryPrompt;
-
-class PromptSystem {
-private:
-    std::unordered_map<std::string, std::string> prompts;
-    std::unordered_map<std::string, TemporaryPrompt> temporary_prompts;
-    uint32_t max_prompts;
-
-public:
-    PromptSystem();
-    void set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration);
-    std::string generate_combined_prompt(const float* states, const char* emotional_state,
-                                       const std::vector<std::string>* learning_recommendations);
-    void optimize_prompts();
-    size_t get_total_prompts() const;
-};
+// Примечание: TemporaryPrompt определен в prompt_systems.h для избежания циклической зависимости
 
 #endif // SIMPLE_SYSTEMS_H
