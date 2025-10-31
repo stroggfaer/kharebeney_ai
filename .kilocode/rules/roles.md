@@ -62,3 +62,44 @@
 - Использовать статические массивы вместо векторов, где возможно
 - Оптимизировать потребление энергии
 - Учитывать ограничения по памяти и производительности
+
+## Файловая структура (будед дополнятяс)
+```
+main/
+├── main.cpp                    # Точка запуска
+├── config.h                    # Конфигурация пинов и параметров
+├── core/                       # Основные модули агента
+│   ├── kharebeney_agent.h      # Основной класс агента
+│   ├── kharebeney_agent.cpp
+│   ├── internal_state.h        # Система внутренних состояний
+│   ├── internal_state.cpp
+│   ├── emotion_system.h        # Система эмоций
+│   ├── emotion_system.cpp
+│   ├── learning_system.h       # Система обучения
+│   ├── learning_system.cpp
+│   ├── simple_systems.h        # Вспомогательные системы (KnowledgeBase, DecisionEngine, LifecycleSystem, MemorySystem, PromptSystem)
+│   ├── simple_systems.cpp
+│   ├── balance_manager.h       # Менеджер баланса
+│   ├── balance_manager.cpp
+│   └── embedding.h             # Система векторных представлений
+│   └── embedding.cpp
+├── lib/                        # Вспомогательные библиотеки
+│   └── utlis.h                 # Вспомогательные функции
+│   └── utlis.cpp
+├── screen/                     # Экраны интерфейса
+│   ├── menu.h
+│   ├── menu.cpp
+│   ├── main/
+│   ├── food/
+│   ├── game/
+│   ├── medicine/
+│   ├── toilet/
+│   ├── status/
+│   ├── study/
+│   ├── discipline/
+│   └── settings/
+│       └── screen_settings.h
+│       └── screen_settings.cpp
+└── fonts/                      # Шрифты иконки
+    └── icons.h
+```

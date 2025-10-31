@@ -6,10 +6,12 @@
 #include <vector>
 #include <string>
 #include "../config.h"
+#include "specialized_pools.h"  // Подключаем пулы памяти
+#include "simple_systems.h"     // Подключаем определение PooledString
 
 // Структура эмоции
 typedef struct {
-    std::string name;
+    EmotionPooledString name;
     float intensity; // 0.0 - 1.0
     float weight;    // вес для принятия решений
 } Emotion;

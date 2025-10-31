@@ -10,20 +10,23 @@ EmotionSystem::EmotionSystem() :
     decay_rate(EMOTION_DECAY_RATE),
     max_active_emotions(MAX_ACTIVE_EMOTIONS)
 {
+    // Инициализируем пул памяти для EmotionSystem
+    EmotionSystemPool::init();
+    
     // Инициализация эмоций
     emotions = {
-        {"joy", 0.5f, 1.2f},
-        {"apathy", 0.0f, 0.8f},
-        {"discontent", 0.0f, 0.9f},
-        {"capricious", 0.0f, 1.1f},
-        {"anger", 0.0f, 1.3f},
-        {"satisfaction", 0.0f, 1.1f},
-        {"curiosity", 0.3f, 1.4f},
-        {"fear", 0.0f, 0.7f},
-        {"excitement", 0.0f, 1.3f},
-        {"calm", 0.2f, 1.0f},
-        {"loneliness", 0.0f, 0.9f},
-        {"love", 0.1f, 1.2f}
+        {EmotionPooledString("joy"), 0.5f, 1.2f},
+        {EmotionPooledString("apathy"), 0.0f, 0.8f},
+        {EmotionPooledString("discontent"), 0.0f, 0.9f},
+        {EmotionPooledString("capricious"), 0.0f, 1.1f},
+        {EmotionPooledString("anger"), 0.0f, 1.3f},
+        {EmotionPooledString("satisfaction"), 0.0f, 1.1f},
+        {EmotionPooledString("curiosity"), 0.3f, 1.4f},
+        {EmotionPooledString("fear"), 0.0f, 0.7f},
+        {EmotionPooledString("excitement"), 0.0f, 1.3f},
+        {EmotionPooledString("calm"), 0.2f, 1.0f},
+        {EmotionPooledString("loneliness"), 0.0f, 0.9f},
+        {EmotionPooledString("love"), 0.1f, 1.2f}
     };
 
     printf("EmotionSystem initialized\n");
@@ -50,7 +53,7 @@ void EmotionSystem::trigger_emotion(const char* emotion_name, float intensity) {
     intensity = std::max(0.0f, std::min(1.0f, intensity));
 
     for (auto& emotion : emotions) {
-        if (emotion.name == emotion_name) {
+        if (strcmp(emotion.name.c_str(), emotion_name) == 0) {
             emotion.intensity = intensity;
             printf("Emotion triggered: %s (%.2f)\n", emotion_name, intensity);
             break;
@@ -99,7 +102,7 @@ const char* EmotionSystem::get_emotional_description() const {
     };
 
     for (size_t i = 0; i < sizeof(emotion_names)/sizeof(emotion_names[0]); ++i) {
-        if (current->name == emotion_names[i]) {
+        if (strcmp(current->name.c_str(), emotion_names[i]) == 0) {
             snprintf(buffer, sizeof(buffer), "%s (intensity: %.2f)",
                     descriptions[i], current->intensity);
             return buffer;
@@ -111,7 +114,7 @@ const char* EmotionSystem::get_emotional_description() const {
 
 float EmotionSystem::get_emotional_weight(const char* emotion_name) const {
     for (const auto& emotion : emotions) {
-        if (emotion.name == emotion_name) {
+        if (strcmp(emotion.name.c_str(), emotion_name) == 0) {
             return emotion.weight;
         }
     }
@@ -124,7 +127,7 @@ void EmotionSystem::normalize_emotions() {
 
     for (const auto& emotion : emotions) {
         if (emotion.intensity > 0.1f) {
-            active_emotions.emplace_back(emotion.name, emotion.intensity);
+            active_emotions.emplace_back(std::string(emotion.name.c_str()), emotion.intensity);
         }
     }
 
@@ -136,7 +139,7 @@ void EmotionSystem::normalize_emotions() {
     if (active_emotions.size() > max_active_emotions) {
         for (size_t i = max_active_emotions; i < active_emotions.size(); ++i) {
             for (auto& emotion : emotions) {
-                if (emotion.name == active_emotions[i].first) {
+                if (strcmp(emotion.name.c_str(), active_emotions[i].first.c_str()) == 0) {
                     emotion.intensity = 0.0f;
                     break;
                 }
@@ -167,18 +170,18 @@ size_t EmotionSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     uint8_t* ptr = buffer;
 
     for (const auto& emotion : emotions) {
-        uint8_t name_len = std::min((size_t)19, emotion.name.length());
-        memcpy(ptr, &name_len, sizeof(uint8_t));
-        ptr += sizeof(uint8_t);
-
-        memcpy(ptr, emotion.name.c_str(), name_len);
-        ptr += name_len;
-
-        memcpy(ptr, &emotion.intensity, sizeof(float));
-        ptr += sizeof(float);
-
-        memcpy(ptr, &emotion.weight, sizeof(float));
-        ptr += sizeof(float);
+        uint8_t name_len = std::min((size_t)19, emotion.name.get_length());
+                memcpy(ptr, &name_len, sizeof(uint8_t));
+                ptr += sizeof(uint8_t);
+        
+                memcpy(ptr, emotion.name.c_str(), name_len);
+                ptr += name_len;
+        
+                memcpy(ptr, &emotion.intensity, sizeof(float));
+                ptr += sizeof(float);
+        
+                memcpy(ptr, &emotion.weight, sizeof(float));
+                ptr += sizeof(float);
     }
 
     return ptr - buffer;
@@ -203,7 +206,7 @@ bool EmotionSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         char name_buf[20] = {0};
         memcpy(name_buf, ptr, name_len);
         ptr += name_len;
-        emotion.name = name_buf;
+        emotion.name = EmotionPooledString(name_buf);
 
         memcpy(&emotion.intensity, ptr, sizeof(float));
         ptr += sizeof(float);

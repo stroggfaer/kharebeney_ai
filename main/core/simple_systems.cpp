@@ -4,7 +4,10 @@
 #include <cstring>
 
 // KnowledgeBase
-KnowledgeBase::KnowledgeBase() : max_knowledge(MAX_KNOWLEDGE) {}
+KnowledgeBase::KnowledgeBase() : max_knowledge(MAX_KNOWLEDGE) {
+    // Инициализируем пул памяти для KnowledgeBase
+    KnowledgeBasePool::init();
+}
 
 void KnowledgeBase::record_action(const char* action, const float* pre_state, const float* post_state) {
     if (knowledge.size() >= max_knowledge) {
@@ -13,7 +16,7 @@ void KnowledgeBase::record_action(const char* action, const float* pre_state, co
     }
 
     KnowledgeRecord record;
-    record.action = action;
+    record.action = KnowledgePooledString(action);
     record.timestamp = esp_timer_get_time() / 1000;
 
     // Копируем состояния (предполагаем 6 состояний: hunger, happiness, health, energy, social, curiosity)
@@ -207,7 +210,10 @@ const LifecycleInfo LifecycleSystem::get_current_stage_info() const {
 MemorySystem::MemorySystem() :
     max_memories(MAX_MEMORIES),
     retrievals(0),
-    consolidations(0) {}
+    consolidations(0) {
+    // Инициализируем пул памяти для MemorySystem
+    MemorySystemPool::init();
+}
 
 void MemorySystem::update() {
     // Удаляем старые воспоминания
@@ -228,9 +234,9 @@ void MemorySystem::store_memory(const char* action, const float* context, float 
     }
 
     MemoryRecord record;
-    record.action = action;
+    record.action = MemoryPooledString(action);
     record.importance = importance;
-    record.emotion = emotion;
+    record.emotion = MemoryPooledString(emotion ? emotion : "");
     record.lifecycle_stage = *lifecycle_stage;
     record.timestamp = esp_timer_get_time() / 1000;
 
@@ -255,9 +261,9 @@ void MemorySystem::store_embedding(const char* action, const Embedding& pre_stat
     }
 
     MemoryRecord record;
-    record.action = action;
+    record.action = MemoryPooledString(action);
     record.importance = importance;
-    record.emotion = "neutral";  // Временно устанавливаем нейтральную эмоцию
+    record.emotion = MemoryPooledString("neutral");  // Временно устанавливаем нейтральную эмоцию
     record.lifecycle_stage = LifecycleInfo();  // Пустая структура
     record.timestamp = esp_timer_get_time() / 1000;
     record.embedding = combined_embedding; // Сохраняем комбинированный эмбеддинг
@@ -302,7 +308,8 @@ std::vector<MemoryRecord> MemorySystem::search_memories(const char* query) const
     std::vector<MemoryRecord> results;
 
     for (const auto& memory : memories) {
-        std::string mem_str = memory.action + " " + memory.emotion;
+        std::string mem_str = std::string(memory.action.c_str() ? memory.action.c_str() : "") + " " +
+                             std::string(memory.emotion.c_str() ? memory.emotion.c_str() : "");
         if (mem_str.find(query) != std::string::npos) {
             results.push_back(memory);
         }
@@ -343,10 +350,10 @@ size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     for (const auto& memory : memories) {
         // Проверяем, достаточно ли места в буфере
         size_t required_space = sizeof(uint32_t) + // длина строки action
-                               memory.action.length() + 1 + // строка action
+                               (memory.action.c_str() ? strlen(memory.action.c_str()) : 0) + 1 + // строка action
                                sizeof(float) + // importance
                                sizeof(uint32_t) + // длина строки emotion
-                               memory.emotion.length() + 1 + // строка emotion
+                               (memory.emotion.c_str() ? strlen(memory.emotion.c_str()) : 0) + 1 + // строка emotion
                                sizeof(uint32_t) + // timestamp
                                sizeof(LifecycleInfo) + // lifecycle_stage
                                EMBEDDING_DIM * sizeof(float) + // embedding data
@@ -357,24 +364,34 @@ size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
         }
 
         // Сохраняем длину строки action
-        *(uint32_t*)(buffer + offset) = memory.action.length();
-        offset += sizeof(uint32_t);
-        
-        // Сохраняем строку action
-        strcpy((char*)(buffer + offset), memory.action.c_str());
-        offset += memory.action.length() + 1;
-        
-        // Сохраняем importance
-        *(float*)(buffer + offset) = memory.importance;
-        offset += sizeof(float);
-        
-        // Сохраняем длину строки emotion
-        *(uint32_t*)(buffer + offset) = memory.emotion.length();
-        offset += sizeof(uint32_t);
-        
-        // Сохраняем строку emotion
-        strcpy((char*)(buffer + offset), memory.emotion.c_str());
-        offset += memory.emotion.length() + 1;
+                *(uint32_t*)(buffer + offset) = memory.action.get_length();
+                offset += sizeof(uint32_t);
+                
+                // Сохраняем строку action
+                if (memory.action.c_str()) {
+                    strcpy((char*)(buffer + offset), memory.action.c_str());
+                    offset += memory.action.get_length() + 1;
+                } else {
+                    *(char*)(buffer + offset) = '\0';
+                    offset += 1;
+                }
+                
+                // Сохраняем importance
+                *(float*)(buffer + offset) = memory.importance;
+                offset += sizeof(float);
+                
+                // Сохраняем длину строки emotion
+                *(uint32_t*)(buffer + offset) = memory.emotion.get_length();
+                offset += sizeof(uint32_t);
+                
+                // Сохраняем строку emotion
+                if (memory.emotion.c_str()) {
+                    strcpy((char*)(buffer + offset), memory.emotion.c_str());
+                    offset += memory.emotion.get_length() + 1;
+                } else {
+                    *(char*)(buffer + offset) = '\0';
+                    offset += 1;
+                }
         
         // Сохраняем timestamp
         *(uint32_t*)(buffer + offset) = memory.timestamp;
@@ -543,9 +560,9 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         
         // Создаем и добавляем воспоминание
         MemoryRecord record;
-        record.action = action;
+        record.action = MemoryPooledString(action.c_str());
         record.importance = importance;
-        record.emotion = emotion;
+        record.emotion = MemoryPooledString(emotion.c_str());
         record.lifecycle_stage = lifecycle_stage;
         record.timestamp = timestamp;
         record.embedding = embedding; // Добавляем эмбеддинг

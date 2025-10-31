@@ -20,6 +20,7 @@ idf_component_register(
          "core/learning_system.cpp"
          "core/prompt_systems.cpp"
          "core/agentTest.cpp"
+         "core/specialized_pools.cpp"
     INCLUDE_DIRS "." "screen" "lib" "core"
     REQUIRES i2cdev ssd1306 esp_timer
 )

@@ -10,9 +10,14 @@ const char* KharebeneyAgent::TAG = "KharebeneyAgent";
 KharebeneyAgent::KharebeneyAgent() :
     step_count(0),
     current_action(nullptr),
-    last_update_time(esp_timer_get_time() / 1000),
+    last_update_time(esp_timer_get_time() / 100),
     save_interval(SAVE_INTERVAL)
 {
+    // Инициализируем пулы памяти
+    MemorySystemPool::init();
+    EmotionSystemPool::init();
+    KnowledgeBasePool::init();
+    
     printf("KharebeneyAgent initialized\n");
 }
 
@@ -211,44 +216,56 @@ bool KharebeneyAgent::save_state(const char* filename) {
     }
 
     // Сохраняем каждую систему
-    uint8_t buffer[2048];
+    // Используем динамическое выделение для избежания переполнения стека
+    uint8_t* buffer = (uint8_t*)malloc(8192); // Увеличиваем размер буфера для безопасности
+    if (!buffer) {
+        fclose(file);
+        printf("Failed to allocate memory for saving state\n");
+        return false;
+    }
+
     size_t total_size = 0;
 
     // InternalState
-    size_t size = internal_state.serialize(buffer + total_size, sizeof(buffer) - total_size);
+    size_t size = internal_state.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        free(buffer);
         fclose(file);
         return false;
     }
     total_size += size;
 
     // EmotionSystem
-    size = emotion_system.serialize(buffer + total_size, sizeof(buffer) - total_size);
+    size = emotion_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        free(buffer);
         fclose(file);
         return false;
     }
     total_size += size;
 
     // LearningSystem
-    size = learning_system.serialize(buffer + total_size, sizeof(buffer) - total_size);
+    size = learning_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        free(buffer);
         fclose(file);
         return false;
     }
     total_size += size;
 
     // BalanceManager
-    size = balance_manager.serialize(buffer + total_size, sizeof(buffer) - total_size);
+    size = balance_manager.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        free(buffer);
         fclose(file);
         return false;
     }
     total_size += size;
 
     // MemorySystem
-    size = memory_system.serialize(buffer + total_size, sizeof(buffer) - total_size);
+    size = memory_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -258,13 +275,18 @@ bool KharebeneyAgent::save_state(const char* filename) {
     uint32_t metadata[2] = {step_count, last_update_time};
     if (fwrite(metadata, sizeof(metadata), 1, file) != 1) goto save_error;
     if (fwrite(&total_size, sizeof(total_size), 1, file) != 1) goto save_error;
-    if (fwrite(buffer, 1, total_size, file) != total_size) goto save_error;
+    if (fwrite(buffer, 1, total_size, file) != total_size) {
+        free(buffer);
+        goto save_error;
+    }
 
+    free(buffer);
     fclose(file);
     printf("State saved to %s\n", actual_filename);
     return true;
 
 save_error:
+    free(buffer);
     fclose(file);
     printf("Failed to save state\n");
     return false;
@@ -296,14 +318,14 @@ bool KharebeneyAgent::load_state(const char* filename) {
     last_update_time = metadata[1];
 
     // Читаем данные
-    uint8_t* buffer = new uint8_t[total_size];
+    uint8_t* buffer = (uint8_t*)malloc(total_size);
     if (!buffer) {
         fclose(file);
         return false;
     }
 
     if (fread(buffer, 1, total_size, file) != total_size) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -313,7 +335,7 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     size_t size = internal_state.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -321,7 +343,7 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     size = emotion_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -329,7 +351,7 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     size = learning_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -337,7 +359,7 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     size = balance_manager.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
@@ -346,13 +368,13 @@ bool KharebeneyAgent::load_state(const char* filename) {
     // MemorySystem
     size = memory_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
-        delete[] buffer;
+        free(buffer);
         fclose(file);
         return false;
     }
     offset += size;
 
-    delete[] buffer;
+    free(buffer);
     fclose(file);
     printf("State loaded from %s\n", actual_filename);
     return true;

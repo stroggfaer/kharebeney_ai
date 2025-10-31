@@ -44,7 +44,10 @@ void AgentTest::runAllTests(KharebeneyAgent* agent) {
     
     // Тестирование производительности
     testPerformance(agent);
-    
+
+    // Тестирование пулов памяти
+    testMemoryPools(agent);
+
     printf("=== КОНЕЦ ДИАГНОСТИКИ АГЕНТА ===\n\n");
 }
 
@@ -674,4 +677,97 @@ void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     printf(" Поведение изменилось под воздействием промтов: %s\n", behavior_changed ? "ДА" : "НЕТ");
     
     printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ СИСТЕМЫ ПРОМТОВ ---\n");
+}
+
+void AgentTest::testMemoryPools(KharebeneyAgent* agent) {
+    printf("\n--- ТЕСТИРОВАНИЕ ПУЛОВ ПАМЯТИ ---\n");
+
+    // Тестирование MemorySystemPool
+    printf("MemorySystemPool:\n");
+    printf("  Инициализирован: %s\n", MemorySystemPool::init() ? "ДА" : "НЕТ");
+    printf("  Общий размер: %zu байт\n", MemorySystemPool::get_total_size());
+    printf("  Использовано: %zu байт\n", MemorySystemPool::get_used_size());
+    printf("  Свободно: %zu байт\n", MemorySystemPool::get_total_size() - MemorySystemPool::get_used_size());
+
+    // Тестирование EmotionSystemPool
+    printf("EmotionSystemPool:\n");
+    printf("  Инициализирован: %s\n", EmotionSystemPool::init() ? "ДА" : "НЕТ");
+    printf("  Общий размер: %zu байт\n", EmotionSystemPool::get_total_size());
+    printf("  Использовано: %zu байт\n", EmotionSystemPool::get_used_size());
+    printf("  Свободно: %zu байт\n", EmotionSystemPool::get_total_size() - EmotionSystemPool::get_used_size());
+
+    // Тестирование KnowledgeBasePool
+    printf("KnowledgeBasePool:\n");
+    printf("  Инициализирован: %s\n", KnowledgeBasePool::init() ? "ДА" : "НЕТ");
+    printf("  Общий размер: %zu байт\n", KnowledgeBasePool::get_total_size());
+    printf("  Использовано: %zu байт\n", KnowledgeBasePool::get_used_size());
+    printf("  Свободно: %zu байт\n", KnowledgeBasePool::get_total_size() - KnowledgeBasePool::get_used_size());
+
+    // Общая статистика
+    size_t total_allocated = MemorySystemPool::get_used_size() +
+                            EmotionSystemPool::get_used_size() +
+                            KnowledgeBasePool::get_used_size();
+    size_t total_available = MemorySystemPool::get_total_size() +
+                            EmotionSystemPool::get_total_size() +
+                            KnowledgeBasePool::get_total_size();
+
+    printf("Общая статистика пулов:\n");
+    printf("  Всего выделено: %zu байт (%.2f KB)\n", total_allocated, total_allocated / 1024.0f);
+    printf("  Всего доступно: %zu байт (%.2f KB)\n", total_available, total_available / 1024.0f);
+    printf("  Использование: %.2f%%\n", (total_allocated * 100.0f) / total_available);
+
+    // Тестирование выделения памяти из пулов
+    printf("\nТестирование выделения памяти:\n");
+
+    // Тест MemorySystemPool
+    void* mem_ptr = MemorySystemPool::allocate(100);
+    printf("  MemorySystemPool: выделено 100 байт - %s\n", mem_ptr ? "УСПЕШНО" : "ОШИБКА");
+
+    // Тест EmotionSystemPool
+    void* emotion_ptr = EmotionSystemPool::allocate(50);
+    printf("  EmotionSystemPool: выделено 50 байт - %s\n", emotion_ptr ? "УСПЕШНО" : "ОШИБКА");
+
+    // Тест KnowledgeBasePool
+    void* knowledge_ptr = KnowledgeBasePool::allocate(200);
+    printf("  KnowledgeBasePool: выделено 200 байт - %s\n", knowledge_ptr ? "УСПЕШНО" : "ОШИБКА");
+
+    // Проверка утечек после серии операций
+    printf("\nТестирование на утечки памяти:\n");
+
+    // Выполняем серию обновлений агента для проверки стабильности памяти
+    size_t initial_used = total_allocated;
+    for (int i = 0; i < 10; i++) {
+        agent->update();
+    }
+
+    size_t final_used = MemorySystemPool::get_used_size() +
+                       EmotionSystemPool::get_used_size() +
+                       KnowledgeBasePool::get_used_size();
+
+    printf("  Использование до теста: %zu байт\n", initial_used);
+    printf("  Использование после теста: %zu байт\n", final_used);
+    printf("  Изменение: %zd байт\n", (ssize_t)final_used - (ssize_t)initial_used);
+
+    if (final_used == initial_used) {
+        printf("  РЕЗУЛЬТАТ: Утечек памяти не обнаружено\n");
+    } else if (final_used > initial_used) {
+        printf("  РЕЗУЛЬТАТ: Обнаружено увеличение использования памяти на %zu байт\n", final_used - initial_used);
+    } else {
+        printf("  РЕЗУЛЬТАТ: Обнаружено уменьшение использования памяти на %zu байт (возможно, очистка)\n", initial_used - final_used);
+    }
+
+    // Тестирование сброса пулов
+    printf("\nТестирование сброса пулов:\n");
+    MemorySystemPool::reset();
+    EmotionSystemPool::reset();
+    KnowledgeBasePool::reset();
+
+    size_t after_reset = MemorySystemPool::get_used_size() +
+                        EmotionSystemPool::get_used_size() +
+                        KnowledgeBasePool::get_used_size();
+
+    printf("  Использование после сброса: %zu байт\n", after_reset);
+    printf("  Сброс успешен: %s\n", after_reset == 0 ? "ДА" : "НЕТ");
+
+    printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ ПУЛОВ ПАМЯТИ ---\n");
 }

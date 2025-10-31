@@ -7,10 +7,141 @@
 #include <unordered_map>
 #include "embedding.h"  // Добавляем поддержку эмбеддингов
 #include "../config.h"
+#include "specialized_pools.h"  // Подключаем пулы памяти
+
+// Структура для управления строками в пуле памяти
+// Структура для управления строками в пуле памяти MemorySystem
+struct MemoryPooledString {
+    char* data;
+    size_t length_;
+    size_t capacity;
+    
+    MemoryPooledString() : data(nullptr), length_(0), capacity(0) {}
+    
+    MemoryPooledString(const char* str) {
+        length_ = str ? strlen(str) : 0;
+        capacity = length_ + 1;
+        data = (char*)MemorySystemPool::allocate(capacity);
+        if (data) {
+            strcpy(data, str);
+        }
+    }
+    
+    MemoryPooledString(const std::string& str) {
+        length_ = str.length();
+        capacity = length_ + 1;
+        data = (char*)MemorySystemPool::allocate(capacity);
+        if (data) {
+            strcpy(data, str.c_str());
+        }
+    }
+    
+    const char* c_str() const { return data; }
+    size_t size() const { return length_; }
+    size_t get_length() const { return length_; }
+    
+    bool operator==(const char* str) const {
+        return data && str && strcmp(data, str) == 0;
+    }
+    
+    bool operator==(const std::string& str) const {
+        return data && strcmp(data, str.c_str()) == 0;
+    }
+    
+    bool operator==(const MemoryPooledString& other) const {
+        return data && other.data && strcmp(data, other.data) == 0;
+    }
+};
+
+// Структура для управления строками в пуле памяти EmotionSystem
+struct EmotionPooledString {
+    char* data;
+    size_t length_;
+    size_t capacity;
+    
+    EmotionPooledString() : data(nullptr), length_(0), capacity(0) {}
+    
+    EmotionPooledString(const char* str) {
+        length_ = str ? strlen(str) : 0;
+        capacity = length_ + 1;
+        data = (char*)EmotionSystemPool::allocate(capacity);
+        if (data) {
+            strcpy(data, str);
+        }
+    }
+    
+    EmotionPooledString(const std::string& str) {
+        length_ = str.length();
+        capacity = length_ + 1;
+        data = (char*)EmotionSystemPool::allocate(capacity);
+        if (data) {
+            strcpy(data, str.c_str());
+        }
+    }
+    
+    const char* c_str() const { return data; }
+    size_t size() const { return length_; }
+    size_t get_length() const { return length_; }
+    
+    bool operator==(const char* str) const {
+        return data && str && strcmp(data, str) == 0;
+    }
+    
+    bool operator==(const std::string& str) const {
+        return data && strcmp(data, str.c_str()) == 0;
+    }
+    
+    bool operator==(const EmotionPooledString& other) const {
+        return data && other.data && strcmp(data, other.data) == 0;
+    }
+};
+
+// Структура для управления строками в пуле памяти KnowledgeBase
+struct KnowledgePooledString {
+    char* data;
+    size_t length_;
+    size_t capacity;
+    
+    KnowledgePooledString() : data(nullptr), length_(0), capacity(0) {}
+    
+    KnowledgePooledString(const char* str) {
+        length_ = str ? strlen(str) : 0;
+        capacity = length_ + 1;
+        data = (char*)KnowledgeBasePool::allocate(capacity);
+        if (data) {
+            strcpy(data, str);
+        }
+    }
+    
+    KnowledgePooledString(const std::string& str) {
+        length_ = str.length();
+        capacity = length_ + 1;
+        data = (char*)KnowledgeBasePool::allocate(capacity);
+        if (data) {
+            strcpy(data, str.c_str());
+        }
+    }
+    
+    const char* c_str() const { return data; }
+    size_t size() const { return length_; }
+    size_t get_length() const { return length_; }
+    
+    bool operator==(const char* str) const {
+        return data && str && strcmp(data, str) == 0;
+    }
+    
+    bool operator==(const std::string& str) const {
+        return data && strcmp(data, str.c_str()) == 0;
+    }
+    
+    bool operator==(const KnowledgePooledString& other) const {
+        return data && other.data && strcmp(data, other.data) == 0;
+    }
+};
 
 // KnowledgeBase
 typedef struct {
-    std::string action;
+    KnowledgePooledString action;  // Используем специфичный для KnowledgeBase PooledString
     std::unordered_map<std::string, float> pre_state;
     std::unordered_map<std::string, float> post_state;
     uint32_t timestamp;
@@ -65,11 +196,12 @@ public:
 };
 
 // MemorySystem
+
 typedef struct {
-    std::string action;
-    std::unordered_map<std::string, float> context;
+    MemoryPooledString action;
+    std::unordered_map<std::string, float> context;  // Оставляем как есть, так как это временные данные
     float importance;
-    std::string emotion;
+    MemoryPooledString emotion;
     LifecycleInfo lifecycle_stage;
     uint32_t timestamp;
     Embedding embedding;  // Добавляем эмбеддинг для семантического поиска
