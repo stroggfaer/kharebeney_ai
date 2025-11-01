@@ -2,6 +2,7 @@
 #include <esp_timer.h>
 #include <cstring>
 #include <cmath>
+#include "simple_logger.h"
 
 // Глобальная переменная агента
 KharebeneyAgent* agent = nullptr;
@@ -13,17 +14,22 @@ KharebeneyAgent::KharebeneyAgent() :
     last_update_time(esp_timer_get_time() / 100),
     save_interval(SAVE_INTERVAL)
 {
+    // Инициализируем систему логирования
+    simple_logger_init(LOG_LEVEL_INFO);
+    
     // Инициализируем пулы памяти
     MemorySystemPool::init();
     EmotionSystemPool::init();
     KnowledgeBasePool::init();
     
-    printf("KharebeneyAgent initialized\n");
+    LOG_INFO("KharebeneyAgent initialized");
 }
 
 const char* KharebeneyAgent::update() {
     step_count++;
     uint32_t current_time = esp_timer_get_time() / 1000;
+
+    LOG_DEBUG("Agent update started, step: %u", step_count);
 
     // Обновляем жизненный цикл
     lifecycle_system.update();
@@ -37,16 +43,20 @@ const char* KharebeneyAgent::update() {
     // Принимаем решение
     const char* action = decide_enhanced();
     current_action = action;
+    LOG_DEBUG("Agent decided action: %s", action);
 
     // Выполняем действие
     act_enhanced(action);
+    LOG_DEBUG("Agent performed action: %s", action);
 
     // Управление памятью
     if (step_count % 10 == 0) {
         // Принудительная сборка мусора (в ESP32 это не нужно, но для совместимости)
+        LOG_DEBUG("Memory management cycle, step: %u", step_count);
     }
 
     last_update_time = current_time;
+    LOG_DEBUG("Agent update completed, step: %u", step_count);
 
     return action;
 }
@@ -158,12 +168,12 @@ float KharebeneyAgent::calculate_memory_importance(const char* action, const Int
 
 void KharebeneyAgent::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration) {
     prompt_system.set_prompt(prompt_type, content, temporary, duration);
-    printf("Prompt set: %s\n", prompt_type);
+    LOG_INFO("Prompt set: %s, content: %s", prompt_type, content);
 }
 
 void KharebeneyAgent::trigger_emotion(const char* emotion, float intensity) {
     emotion_system.trigger_emotion(emotion, intensity);
-    printf("Emotion triggered: %s\n", emotion);
+    LOG_INFO("Emotion triggered: %s, intensity: %.2f", emotion, intensity);
 }
 
 const char* KharebeneyAgent::get_emotional_description() const {
@@ -197,11 +207,13 @@ void KharebeneyAgent::get_memory_summary(uint32_t* total, uint32_t* retrievals, 
 }
 
 void KharebeneyAgent::optimize_behavior() {
+    LOG_DEBUG("Starting behavior optimization");
+    
     learning_system.optimize_learning();
     prompt_system.optimize_prompts();
     balance_manager.update(); // Адаптируем баланс
 
-    printf("Behavior optimized\n");
+    LOG_INFO("Behavior optimized");
 }
 
 KharebeneyErrorCode KharebeneyAgent::save_state(const char* filename) {
@@ -287,13 +299,13 @@ KharebeneyErrorCode KharebeneyAgent::save_state(const char* filename) {
 
     free(buffer);
     fclose(file);
-    printf("State saved to %s\n", actual_filename);
+    LOG_INFO("State saved to %s", actual_filename);
     return KHAREBENEY_SUCCESS;
 
 save_error:
     free(buffer);
     fclose(file);
-    printf("Failed to save state\n");
+    LOG_ERROR("Failed to save state");
     return KHAREBENEY_ERROR_FILE_IO;
 }
 
@@ -426,7 +438,7 @@ KharebeneyErrorCode KharebeneyAgent::load_state(const char* filename) {
 
     free(buffer);
     fclose(file);
-    printf("State loaded from %s\n", actual_filename);
+    LOG_INFO("State loaded from %s", actual_filename);
     return KHAREBENEY_SUCCESS;
 }
 
@@ -446,6 +458,6 @@ KharebeneyErrorCode KharebeneyAgent::reset_knowledge_base() {
     current_action = nullptr;
     last_update_time = esp_timer_get_time() / 1000;
 
-    printf("Knowledge base reset complete\n");
+    LOG_WARN("Knowledge base reset complete");
     return KHAREBENEY_SUCCESS;
 }

@@ -24,6 +24,7 @@ private:
     static void testAllEmotions(KharebeneyAgent* agent);
     static void testPromptSystem(KharebeneyAgent* agent);
     static void testMemoryPools(KharebeneyAgent* agent);
+    static void testLoggingSystem(KharebeneyAgent* agent);
 
 public:
     // Основной метод для запуска всех тестов

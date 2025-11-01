@@ -2,6 +2,7 @@
 #include <esp_timer.h>
 #include <algorithm>
 #include <cstring>
+#include "simple_logger.h"
 
 const char* LearningSystem::TAG = "LearningSystem";
 
@@ -25,7 +26,7 @@ LearningSystem::LearningSystem() :
     skills[6] = 0.5f; // attention
     skills[7] = 0.5f; // patience
 
-    printf("LearningSystem initialized\n");
+    LOG_INFO("LearningSystem initialized");
 }
 
 void LearningSystem::update() {
@@ -76,7 +77,7 @@ void LearningSystem::learn_from_experience(const char* action, bool success, con
         success_history.erase(success_history.begin());
     }
 
-    printf("Learning: %s, success: %d, exp: +%.2f\n", action, actual_success, exp_gain);
+    LOG_DEBUG("Learning: %s, success: %d, exp: +%.2f", action, actual_success, exp_gain);
 }
 
 float LearningSystem::calculate_experience_gain(const char* action, bool success, const float* context) const {
@@ -139,7 +140,7 @@ void LearningSystem::check_level_up() {
 
     if (experience_points >= required_exp) {
         learning_level++;
-        printf("Learning level up! New level: %u\n", (unsigned int)learning_level);
+        LOG_INFO("Learning level up! New level: %u", (unsigned int)learning_level);
 
         // Бонус за уровень
         for (int i = 0; i < 8; ++i) {
@@ -210,10 +211,10 @@ void LearningSystem::optimize_learning() {
 
         if (success_rate < 0.3f) {
             learning_rate = std::min(0.02f, learning_rate * 1.1f);
-            printf("Increased learning rate\n");
+            LOG_INFO("Increased learning rate due to low success rate (%.2f)", success_rate);
         } else if (success_rate > 0.8f) {
             learning_rate = std::max(0.005f, learning_rate * 0.9f);
-            printf("Decreased learning rate\n");
+            LOG_INFO("Decreased learning rate due to high success rate (%.2f)", success_rate);
         }
     }
 
@@ -227,19 +228,19 @@ size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
                           success_history.size() * (sizeof(uint32_t) * 2 + 1 + 20 + sizeof(float));
 
     if (!buffer) {
-        printf("Error: LearningSystem serialize - null buffer\n");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "LearningSystem serialize - null buffer");
         return 0;
     }
 
     if (buffer_size < required_size) {
-        printf("Error: LearningSystem serialize - insufficient buffer size. Required: %zu, Available: %zu\n", required_size, buffer_size);
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "LearningSystem serialize - insufficient buffer size");
         return 0;
     }
 
     uint8_t* ptr = buffer;
 
     if (ptr + sizeof(uint32_t) * 4 + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
-        printf("Error: LearningSystem serialize - buffer overflow when writing basic data\n");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_OVERFLOW, "LearningSystem serialize - buffer overflow when writing basic data");
         return 0;
     }
 
@@ -261,7 +262,7 @@ size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
 
     for (const auto& record : success_history) {
         if (ptr + sizeof(uint32_t) + 1 + 1 + 20 + sizeof(float) > buffer + buffer_size) {
-            printf("Error: LearningSystem serialize - buffer overflow during history serialization\n");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_OVERFLOW, "LearningSystem serialize - buffer overflow during history serialization");
             return 0;
         }
         
@@ -286,19 +287,19 @@ size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
 
 bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
     if (!buffer) {
-        printf("Error: LearningSystem deserialize - null buffer\n");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "LearningSystem deserialize - null buffer");
         return false;
     }
     
     if (buffer_size < sizeof(uint32_t) * 5 + sizeof(float) * 8) {
-        printf("Error: LearningSystem deserialize - insufficient buffer size\n");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "LearningSystem deserialize - insufficient buffer size");
         return false;
     }
 
     const uint8_t* ptr = buffer;
 
     if (ptr + sizeof(uint32_t) * 4 + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
-        printf("Error: LearningSystem deserialize - buffer underflow when reading basic data\n");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "LearningSystem deserialize - buffer underflow when reading basic data");
         return false;
     }
 
@@ -323,7 +324,7 @@ bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
 
     for (uint32_t i = 0; i < history_size && i < max_history; ++i) {
         if (ptr + sizeof(uint32_t) + 2 + sizeof(float) > buffer + buffer_size) {
-            printf("Error: LearningSystem deserialize - buffer underflow during history deserialization\n");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "LearningSystem deserialize - buffer underflow during history deserialization");
             return false;
         }
 
@@ -341,7 +342,7 @@ bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         ptr += sizeof(uint8_t);
 
         if (ptr + action_len + sizeof(float) > buffer + buffer_size) {
-            printf("Error: LearningSystem deserialize - buffer underflow when reading action data\n");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "LearningSystem deserialize - buffer underflow when reading action data");
             return false;
         }
 

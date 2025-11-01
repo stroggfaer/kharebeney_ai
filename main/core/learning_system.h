@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include "../config.h"
 #include "error_handling.h"
+#include "simple_logger.h"
 
 typedef struct {
     std::string action;

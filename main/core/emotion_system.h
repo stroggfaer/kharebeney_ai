@@ -9,6 +9,7 @@
 #include "specialized_pools.h"  // Подключаем пулы памяти
 #include "simple_systems.h"     // Подключаем определение PooledString
 #include "error_handling.h"
+#include "simple_logger.h"
 
 // Структура эмоции
 typedef struct {

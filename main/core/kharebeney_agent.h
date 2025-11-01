@@ -10,6 +10,7 @@
 #include "embedding.h"  // Добавляем систему эмбеддингов
 #include "../config.h"
 #include "error_handling.h"
+#include "simple_logger.h"
 
 class KharebeneyAgent {
 private:

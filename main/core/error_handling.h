@@ -65,7 +65,7 @@ inline bool validate_uint32_range(uint32_t value, uint32_t max) {
 }
 
 // Макрос для логгирования ошибки
-#define LOG_ERROR(code, message) \
+#define LOG_KHAREBENEY_ERROR(code, message) \
     do { \
         printf("Error: %s (%s:%d) - %s\n", get_error_message(code), __FILE__, __LINE__, message); \
     } while(0)

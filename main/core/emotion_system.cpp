@@ -2,6 +2,7 @@
 #include <esp_timer.h>
 #include <algorithm>
 #include <cstring>
+#include "simple_logger.h"
 
 const char* EmotionSystem::TAG = "EmotionSystem";
 
@@ -29,7 +30,7 @@ EmotionSystem::EmotionSystem() :
         {EmotionPooledString("love"), 0.1f, 1.2f}
     };
 
-    printf("EmotionSystem initialized\n");
+    LOG_INFO("EmotionSystem initialized");
 }
 
 void EmotionSystem::update() {
@@ -37,15 +38,23 @@ void EmotionSystem::update() {
     uint32_t time_delta = current_time - last_update_time;
 
     if (time_delta > 0) {
+        LOG_DEBUG("Updating emotions, time delta: %u ms", time_delta);
+        
         // Затухание эмоций
         for (auto& emotion : emotions) {
             if (emotion.intensity > 0) {
-                emotion.intensity = std::max(0.0f, emotion.intensity - decay_rate * time_delta / 1000.0f);
+                float old_intensity = emotion.intensity;
+                emotion.intensity = std::max(0.0f, emotion.intensity - decay_rate * time_delta / 100.0f);
+                if (old_intensity > 0 && emotion.intensity == 0) {
+                    LOG_DEBUG("Emotion %s decayed to zero", emotion.name.c_str());
+                }
             }
         }
 
         normalize_emotions();
         last_update_time = current_time;
+        
+        LOG_DEBUG("Emotions updated successfully");
     }
 }
 
@@ -55,7 +64,7 @@ void EmotionSystem::trigger_emotion(const char* emotion_name, float intensity) {
     for (auto& emotion : emotions) {
         if (strcmp(emotion.name.c_str(), emotion_name) == 0) {
             emotion.intensity = intensity;
-            printf("Emotion triggered: %s (%.2f)\n", emotion_name, intensity);
+            LOG_DEBUG("Emotion triggered: %s (%.2f)", emotion_name, intensity);
             break;
         }
     }
@@ -164,12 +173,12 @@ size_t EmotionSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     size_t required_size = emotions.size() * (20 + sizeof(float) * 2); // name + intensity + weight
 
     if (!buffer) {
-        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "EmotionSystem serialize - null buffer");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "EmotionSystem serialize - null buffer");
         return 0;
     }
 
     if (buffer_size < required_size) {
-        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "EmotionSystem serialize - insufficient buffer size");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "EmotionSystem serialize - insufficient buffer size");
         return 0;
     }
 
@@ -178,7 +187,7 @@ size_t EmotionSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     for (const auto& emotion : emotions) {
         uint8_t name_len = std::min((size_t)19, emotion.name.get_length());
         if (ptr + sizeof(uint8_t) + name_len + sizeof(float) * 2 > buffer + buffer_size) {
-            LOG_ERROR(KHAREBENEY_ERROR_BUFFER_OVERFLOW, "EmotionSystem serialize - buffer overflow during serialization");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_OVERFLOW, "EmotionSystem serialize - buffer overflow during serialization");
             return 0;
         }
         
@@ -200,12 +209,12 @@ size_t EmotionSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
 
 bool EmotionSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
     if (!buffer) {
-        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "EmotionSystem deserialize - null buffer");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "EmotionSystem deserialize - null buffer");
         return false;
     }
     
     if (buffer_size < emotions.size() * (1 + sizeof(float) * 2)) {
-        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "EmotionSystem deserialize - insufficient buffer size");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "EmotionSystem deserialize - insufficient buffer size");
         return false;
     }
 
@@ -213,7 +222,7 @@ bool EmotionSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
 
     for (auto& emotion : emotions) {
         if (ptr + sizeof(uint8_t) > buffer + buffer_size) {
-            LOG_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "EmotionSystem deserialize - buffer underflow when reading name length");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "EmotionSystem deserialize - buffer underflow when reading name length");
             return false;
         }
         
@@ -222,7 +231,7 @@ bool EmotionSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         ptr += sizeof(uint8_t);
 
         if (ptr + name_len + sizeof(float) * 2 > buffer + buffer_size) {
-            LOG_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "EmotionSystem deserialize - buffer underflow when reading emotion data");
+            LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_BUFFER_UNDERFLOW, "EmotionSystem deserialize - buffer underflow when reading emotion data");
             return false;
         }
 
@@ -246,33 +255,33 @@ bool EmotionSystem::validate_state() const {
     for (const auto& emotion : emotions) {
         // Проверяем интенсивность
         if (!validate_float_range(emotion.intensity, 0.0f, 1.0f)) {
-            printf("Validation error: emotion intensity out of range: %f for emotion %s\n",
+            LOG_ERROR("Validation error: emotion intensity out of range: %f for emotion %s",
                    emotion.intensity, emotion.name.c_str());
             return false;
         }
         
         // Проверяем вес
         if (!validate_float_range(emotion.weight, 0.0f, 5.0f)) { // Максимальный вес 5.0
-            printf("Validation error: emotion weight out of range: %f for emotion %s\n",
+            LOG_ERROR("Validation error: emotion weight out of range: %f for emotion %s",
                    emotion.weight, emotion.name.c_str());
             return false;
         }
         
         // Проверяем, что значения не являются NaN
         if (emotion.intensity != emotion.intensity || emotion.weight != emotion.weight) {
-            printf("Validation error: emotion contains NaN value for emotion %s\n", emotion.name.c_str());
+            LOG_ERROR("Validation error: emotion contains NaN value for emotion %s", emotion.name.c_str());
             return false;
         }
     }
     
     // Проверяем параметры системы
     if (!validate_float_range(decay_rate, 0.0f, 1.0f)) {
-        printf("Validation error: decay_rate out of range: %f\n", decay_rate);
+        LOG_ERROR("Validation error: decay_rate out of range: %f", decay_rate);
         return false;
     }
     
     if (!validate_uint32_range(max_active_emotions, 20)) { // Максимум 20 активных эмоций
-        printf("Validation error: max_active_emotions out of range: %u\n", (unsigned int)max_active_emotions);
+        LOG_ERROR("Validation error: max_active_emotions out of range: %u", (unsigned int)max_active_emotions);
         return false;
     }
     

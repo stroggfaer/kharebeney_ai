@@ -2,6 +2,7 @@
 #include <esp_timer.h>
 #include <algorithm>
 #include <cmath>
+#include "error_handling.h"
 
 const char* InternalState::TAG = "InternalState";
 
@@ -161,12 +162,12 @@ void InternalState::check_level_up() {
 
 size_t InternalState::serialize(uint8_t* buffer, size_t buffer_size) const {
     if (!buffer) {
-        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState serialize - null buffer");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState serialize - null buffer");
         return 0;
     }
-    
+
     if (buffer_size < sizeof(InternalStates)) {
-        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState serialize - insufficient buffer size");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState serialize - insufficient buffer size");
         return 0;
     }
 
@@ -176,12 +177,12 @@ size_t InternalState::serialize(uint8_t* buffer, size_t buffer_size) const {
 
 bool InternalState::deserialize(const uint8_t* buffer, size_t buffer_size) {
     if (!buffer) {
-        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState deserialize - null buffer");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState deserialize - null buffer");
         return false;
     }
-    
+
     if (buffer_size < sizeof(InternalStates)) {
-        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState deserialize - insufficient buffer size");
+        LOG_KHAREBENEY_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState deserialize - insufficient buffer size");
         return false;
     }
 
