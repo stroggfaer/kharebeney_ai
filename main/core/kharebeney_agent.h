@@ -9,6 +9,7 @@
 #include "prompt_systems.h"  // Добавляем систему промтов
 #include "embedding.h"  // Добавляем систему эмбеддингов
 #include "../config.h"
+#include "error_handling.h"
 
 class KharebeneyAgent {
 private:
@@ -50,9 +51,9 @@ public:
     void optimize_behavior();
 
     // Сохранение/загрузка
-    bool save_state(const char* filename = nullptr);
-    bool load_state(const char* filename = nullptr);
-    bool reset_knowledge_base(); // Сброс базы знаний
+    KharebeneyErrorCode save_state(const char* filename = nullptr);
+    KharebeneyErrorCode load_state(const char* filename = nullptr);
+    KharebeneyErrorCode reset_knowledge_base(); // Сброс базы знаний
 
     // Геттеры для отладки
     uint32_t get_step_count() const { return step_count; }

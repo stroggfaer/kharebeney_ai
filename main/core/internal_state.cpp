@@ -160,7 +160,13 @@ void InternalState::check_level_up() {
 }
 
 size_t InternalState::serialize(uint8_t* buffer, size_t buffer_size) const {
+    if (!buffer) {
+        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState serialize - null buffer");
+        return 0;
+    }
+    
     if (buffer_size < sizeof(InternalStates)) {
+        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState serialize - insufficient buffer size");
         return 0;
     }
 
@@ -169,11 +175,79 @@ size_t InternalState::serialize(uint8_t* buffer, size_t buffer_size) const {
 }
 
 bool InternalState::deserialize(const uint8_t* buffer, size_t buffer_size) {
+    if (!buffer) {
+        LOG_ERROR(KHAREBENEY_ERROR_NULL_POINTER, "InternalState deserialize - null buffer");
+        return false;
+    }
+    
     if (buffer_size < sizeof(InternalStates)) {
+        LOG_ERROR(KHAREBENEY_ERROR_INSUFFICIENT_BUFFER, "InternalState deserialize - insufficient buffer size");
         return false;
     }
 
     memcpy(&states, buffer, sizeof(InternalStates));
     normalize_states();
+    return true;
+}
+
+bool InternalState::validate_state() const {
+    // Проверяем диапазоны значений состояний
+    if (!validate_float_range(states.hunger, 0.0f, 1.0f)) {
+        printf("Validation error: hunger value out of range: %f\n", states.hunger);
+        return false;
+    }
+    
+    if (!validate_float_range(states.happiness, 0.0f, 1.0f)) {
+        printf("Validation error: happiness value out of range: %f\n", states.happiness);
+        return false;
+    }
+    
+    if (!validate_float_range(states.health, 0.0f, 1.0f)) {
+        printf("Validation error: health value out of range: %f\n", states.health);
+        return false;
+    }
+    
+    if (!validate_float_range(states.energy, 0.0f, 1.0f)) {
+        printf("Validation error: energy value out of range: %f\n", states.energy);
+        return false;
+    }
+    
+    if (!validate_float_range(states.social, 0.0f, 1.0f)) {
+        printf("Validation error: social value out of range: %f\n", states.social);
+        return false;
+    }
+    
+    if (!validate_float_range(states.curiosity, 0.0f, 1.0f)) {
+        printf("Validation error: curiosity value out of range: %f\n", states.curiosity);
+        return false;
+    }
+    
+    // Проверяем целочисленные значения
+    if (!validate_uint32_range(states.level, 1000)) { // Максимальный уровень 1000
+        printf("Validation error: level value out of range: %u\n", (unsigned int)states.level);
+        return false;
+    }
+    
+    if (!validate_uint32_range(states.age, 1000000)) { // Максимальный возраст 1000 секунд
+        printf("Validation error: age value out of range: %u\n", (unsigned int)states.age);
+        return false;
+    }
+    
+    if (!validate_uint32_range(states.time, 1000000)) { // Максимальное время 100000 секунд
+        printf("Validation error: time value out of range: %u\n", (unsigned int)states.time);
+        return false;
+    }
+    
+    // Проверяем, что значения не являются NaN
+    if (states.hunger != states.hunger ||
+        states.happiness != states.happiness ||
+        states.health != states.health ||
+        states.energy != states.energy ||
+        states.social != states.social ||
+        states.curiosity != states.curiosity) {
+        printf("Validation error: state contains NaN value\n");
+        return false;
+    }
+    
     return true;
 }

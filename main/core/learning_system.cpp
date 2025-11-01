@@ -224,13 +224,24 @@ void LearningSystem::optimize_learning() {
 
 size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     size_t required_size = sizeof(uint32_t) * 4 + sizeof(float) * 8 +
-                          success_history.size() * (sizeof(uint32_t) * 2 + 1 + 20);
+                          success_history.size() * (sizeof(uint32_t) * 2 + 1 + 20 + sizeof(float));
 
-    if (buffer_size < required_size || !buffer) {
-        return required_size;
+    if (!buffer) {
+        printf("Error: LearningSystem serialize - null buffer\n");
+        return 0;
+    }
+
+    if (buffer_size < required_size) {
+        printf("Error: LearningSystem serialize - insufficient buffer size. Required: %zu, Available: %zu\n", required_size, buffer_size);
+        return 0;
     }
 
     uint8_t* ptr = buffer;
+
+    if (ptr + sizeof(uint32_t) * 4 + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
+        printf("Error: LearningSystem serialize - buffer overflow when writing basic data\n");
+        return 0;
+    }
 
     memcpy(ptr, &experience_points, sizeof(uint32_t));
     ptr += sizeof(uint32_t);
@@ -249,6 +260,11 @@ size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
     ptr += sizeof(uint32_t);
 
     for (const auto& record : success_history) {
+        if (ptr + sizeof(uint32_t) + 1 + 1 + 20 + sizeof(float) > buffer + buffer_size) {
+            printf("Error: LearningSystem serialize - buffer overflow during history serialization\n");
+            return 0;
+        }
+        
         uint32_t timestamp = record.timestamp;
         uint8_t success = record.success ? 1 : 0;
         uint8_t action_len = std::min((size_t)19, record.action.length());
@@ -269,11 +285,22 @@ size_t LearningSystem::serialize(uint8_t* buffer, size_t buffer_size) const {
 }
 
 bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
-    if (buffer_size < sizeof(uint32_t) * 5 + sizeof(float) * 8 || !buffer) {
+    if (!buffer) {
+        printf("Error: LearningSystem deserialize - null buffer\n");
+        return false;
+    }
+    
+    if (buffer_size < sizeof(uint32_t) * 5 + sizeof(float) * 8) {
+        printf("Error: LearningSystem deserialize - insufficient buffer size\n");
         return false;
     }
 
     const uint8_t* ptr = buffer;
+
+    if (ptr + sizeof(uint32_t) * 4 + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
+        printf("Error: LearningSystem deserialize - buffer underflow when reading basic data\n");
+        return false;
+    }
 
     memcpy(&experience_points, ptr, sizeof(uint32_t));
     ptr += sizeof(uint32_t);
@@ -295,7 +322,10 @@ bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
     success_history.reserve(std::min((uint32_t)max_history, history_size));
 
     for (uint32_t i = 0; i < history_size && i < max_history; ++i) {
-        if (ptr - buffer + sizeof(uint32_t) + 2 + sizeof(float) > buffer_size) break;
+        if (ptr + sizeof(uint32_t) + 2 + sizeof(float) > buffer + buffer_size) {
+            printf("Error: LearningSystem deserialize - buffer underflow during history deserialization\n");
+            return false;
+        }
 
         SuccessRecord record;
         memcpy(&record.timestamp, ptr, sizeof(uint32_t));
@@ -310,7 +340,10 @@ bool LearningSystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         memcpy(&action_len, ptr, sizeof(uint8_t));
         ptr += sizeof(uint8_t);
 
-        if (ptr - buffer + action_len + sizeof(float) > buffer_size) break;
+        if (ptr + action_len + sizeof(float) > buffer + buffer_size) {
+            printf("Error: LearningSystem deserialize - buffer underflow when reading action data\n");
+            return false;
+        }
 
         char action_buf[20] = {0};
         memcpy(action_buf, ptr, action_len);
@@ -362,4 +395,80 @@ bool LearningSystem::analyze_success(const char* action, const float* pre_states
 
         return positive_changes >= negative_changes;
     }
+}
+
+bool LearningSystem::validate_state() const {
+    // Проверяем целочисленные значения
+    if (!validate_uint32_range(experience_points, 100000)) { // Максимум 1000 очков опыта
+        printf("Validation error: experience_points out of range: %u\n", (unsigned int)experience_points);
+        return false;
+    }
+    
+    if (!validate_uint32_range(learning_level, 1000)) { // Максимум 1000 уровень
+        printf("Validation error: learning_level out of range: %u\n", (unsigned int)learning_level);
+        return false;
+    }
+    
+    if (!validate_uint32_range(total_actions, 1000000)) { // Максимум 10000 действий
+        printf("Validation error: total_actions out of range: %u\n", (unsigned int)total_actions);
+        return false;
+    }
+    
+    if (!validate_uint32_range(successful_actions, total_actions)) { // Успешных действий не может быть больше общего количества
+        printf("Validation error: successful_actions exceeds total_actions: %u > %u\n",
+               (unsigned int)successful_actions, (unsigned int)total_actions);
+        return false;
+    }
+    
+    if (!validate_uint32_range(max_history, 10000)) { // Максимум 10000 записей в истории
+        printf("Validation error: max_history out of range: %u\n", (unsigned int)max_history);
+        return false;
+    }
+    
+    // Проверяем значения с плавающей точкой
+    if (!validate_float_range(learning_rate, 0.0f, 1.0f)) {
+        printf("Validation error: learning_rate out of range: %f\n", learning_rate);
+        return false;
+    }
+    
+    if (!validate_float_range(skill_decay_rate, 0.0f, 1.0f)) {
+        printf("Validation error: skill_decay_rate out of range: %f\n", skill_decay_rate);
+        return false;
+    }
+    
+    // Проверяем навыки
+    for (int i = 0; i < 8; i++) {
+        if (!validate_float_range(skills[i], 0.0f, 1.0f)) {
+            printf("Validation error: skill[%d] out of range: %f\n", i, skills[i]);
+            return false;
+        }
+        
+        // Проверяем, что значение не является NaN
+        if (skills[i] != skills[i]) {
+            printf("Validation error: skill[%d] is NaN\n", i);
+            return false;
+        }
+    }
+    
+    // Проверяем историю успехов
+    if (success_history.size() > max_history) {
+        printf("Validation error: success_history size exceeds max_history: %zu > %u\n",
+               success_history.size(), (unsigned int)max_history);
+        return false;
+    }
+    
+    // Проверяем каждую запись в истории
+    for (const auto& record : success_history) {
+        if (!validate_float_range(record.experience_gain, 0.0f, 100.0f)) { // Максимальный опыт за действие 100
+            printf("Validation error: experience_gain in history out of range: %f\n", record.experience_gain);
+            return false;
+        }
+        
+        if (!validate_uint32_range(record.timestamp, 100000)) { // Максимальное значение времени
+            printf("Validation error: timestamp in history out of range: %u\n", (unsigned int)record.timestamp);
+            return false;
+        }
+    }
+    
+    return true;
 }

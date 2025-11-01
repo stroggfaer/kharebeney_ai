@@ -8,6 +8,7 @@
 #include "embedding.h"  // Добавляем поддержку эмбеддингов
 #include "../config.h"
 #include "specialized_pools.h"  // Подключаем пулы памяти
+#include "error_handling.h"
 
 // Структура для управления строками в пуле памяти
 // Структура для управления строками в пуле памяти MemorySystem
@@ -228,6 +229,9 @@ public:
     // Сериализация
     size_t serialize(uint8_t* buffer, size_t buffer_size) const;
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
+    
+    // Метод валидации состояния
+    bool validate_state() const;
 };
 
 // Примечание: TemporaryPrompt определен в prompt_systems.h для избежания циклической зависимости

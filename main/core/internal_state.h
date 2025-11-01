@@ -5,6 +5,7 @@
 #include <string.h>
 #include <esp_log.h>
 #include "../config.h"
+#include "error_handling.h"
 
 // Структура для хранения состояний
 typedef struct {
@@ -56,6 +57,9 @@ public:
     // Сериализация для сохранения
     size_t serialize(uint8_t* buffer, size_t buffer_size) const;
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
+    
+    // Метод валидации состояния
+    bool validate_state() const;
 };
 
 #endif // INTERNAL_STATE_H

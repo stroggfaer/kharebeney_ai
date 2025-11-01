@@ -204,7 +204,7 @@ void KharebeneyAgent::optimize_behavior() {
     printf("Behavior optimized\n");
 }
 
-bool KharebeneyAgent::save_state(const char* filename) {
+KharebeneyErrorCode KharebeneyAgent::save_state(const char* filename) {
     // Для ESP32 сохраняем в файл или флеш память
     // Упрощенная версия - сохраняем в бинарный файл
     const char* actual_filename = filename ? filename : "/spiffs/agent_state.bin";
@@ -212,7 +212,7 @@ bool KharebeneyAgent::save_state(const char* filename) {
     FILE* file = fopen(actual_filename, "wb");
     if (!file) {
         printf("Failed to open file for saving: %s\n", actual_filename);
-        return false;
+        return KHAREBENEY_ERROR_FILE_IO;
     }
 
     // Сохраняем каждую систему
@@ -221,7 +221,7 @@ bool KharebeneyAgent::save_state(const char* filename) {
     if (!buffer) {
         fclose(file);
         printf("Failed to allocate memory for saving state\n");
-        return false;
+        return KHAREBENEY_ERROR_MEMORY_ALLOCATION;
     }
 
     size_t total_size = 0;
@@ -229,45 +229,50 @@ bool KharebeneyAgent::save_state(const char* filename) {
     // InternalState
     size_t size = internal_state.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        printf("Error: InternalState serialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_SERIALIZATION_FAILED;
     }
     total_size += size;
 
     // EmotionSystem
     size = emotion_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        printf("Error: EmotionSystem serialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_SERIALIZATION_FAILED;
     }
     total_size += size;
 
     // LearningSystem
     size = learning_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        printf("Error: LearningSystem serialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_SERIALIZATION_FAILED;
     }
     total_size += size;
 
     // BalanceManager
     size = balance_manager.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        printf("Error: BalanceManager serialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_SERIALIZATION_FAILED;
     }
     total_size += size;
 
     // MemorySystem
     size = memory_system.serialize(buffer + total_size, 8192 - total_size);
     if (size == 0) {
+        printf("Error: MemorySystem serialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_SERIALIZATION_FAILED;
     }
     total_size += size;
 
@@ -283,22 +288,22 @@ bool KharebeneyAgent::save_state(const char* filename) {
     free(buffer);
     fclose(file);
     printf("State saved to %s\n", actual_filename);
-    return true;
+    return KHAREBENEY_SUCCESS;
 
 save_error:
     free(buffer);
     fclose(file);
     printf("Failed to save state\n");
-    return false;
+    return KHAREBENEY_ERROR_FILE_IO;
 }
 
-bool KharebeneyAgent::load_state(const char* filename) {
+KharebeneyErrorCode KharebeneyAgent::load_state(const char* filename) {
     const char* actual_filename = filename ? filename : "/spiffs/agent_state.bin";
 
     FILE* file = fopen(actual_filename, "rb");
     if (!file) {
         printf("State file not found: %s\n", actual_filename);
-        return false;
+        return KHAREBENEY_ERROR_FILE_IO;
     }
 
     // Читаем метаданные
@@ -307,11 +312,11 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     if (fread(metadata, sizeof(metadata), 1, file) != 1) {
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_FILE_IO;
     }
     if (fread(&total_size, sizeof(total_size), 1, file) != 1) {
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_FILE_IO;
     }
 
     step_count = metadata[0];
@@ -321,13 +326,13 @@ bool KharebeneyAgent::load_state(const char* filename) {
     uint8_t* buffer = (uint8_t*)malloc(total_size);
     if (!buffer) {
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_MEMORY_ALLOCATION;
     }
 
     if (fread(buffer, 1, total_size, file) != total_size) {
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_FILE_IO;
     }
 
     // Десериализуем системы
@@ -335,52 +340,97 @@ bool KharebeneyAgent::load_state(const char* filename) {
 
     size_t size = internal_state.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
+        printf("Error: InternalState deserialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_DESERIALIZATION_FAILED;
     }
     offset += size;
+    
+    // Проверяем валидность состояния после десериализации
+    if (!internal_state.validate_state()) {
+        printf("Error: InternalState validation failed after deserialization\n");
+        free(buffer);
+        fclose(file);
+        return KHAREBENEY_ERROR_INVALID_STATE;
+    }
 
     size = emotion_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
+        printf("Error: EmotionSystem deserialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_DESERIALIZATION_FAILED;
     }
     offset += size;
+    
+    // Проверяем валидность состояния после десериализации
+    if (!emotion_system.validate_state()) {
+        printf("Error: EmotionSystem validation failed after deserialization\n");
+        free(buffer);
+        fclose(file);
+        return KHAREBENEY_ERROR_INVALID_STATE;
+    }
 
     size = learning_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
+        printf("Error: LearningSystem deserialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_DESERIALIZATION_FAILED;
     }
     offset += size;
+    
+    // Проверяем валидность состояния после десериализации
+    if (!learning_system.validate_state()) {
+        printf("Error: LearningSystem validation failed after deserialization\n");
+        free(buffer);
+        fclose(file);
+        return KHAREBENEY_ERROR_INVALID_STATE;
+    }
 
     size = balance_manager.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
+        printf("Error: BalanceManager deserialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_DESERIALIZATION_FAILED;
     }
     offset += size;
+    
+    // Проверяем валидность состояния после десериализации
+    if (!balance_manager.validate_state()) {
+        printf("Error: BalanceManager validation failed after deserialization\n");
+        free(buffer);
+        fclose(file);
+        return KHAREBENEY_ERROR_INVALID_STATE;
+    }
 
     // MemorySystem
     size = memory_system.deserialize(buffer + offset, total_size - offset);
     if (size == 0) {
+        printf("Error: MemorySystem deserialization failed\n");
         free(buffer);
         fclose(file);
-        return false;
+        return KHAREBENEY_ERROR_DESERIALIZATION_FAILED;
     }
     offset += size;
+    
+    // Проверяем валидность состояния после десериализации
+    if (!memory_system.validate_state()) {
+        printf("Error: MemorySystem validation failed after deserialization\n");
+        free(buffer);
+        fclose(file);
+        return KHAREBENEY_ERROR_INVALID_STATE;
+    }
 
     free(buffer);
     fclose(file);
     printf("State loaded from %s\n", actual_filename);
-    return true;
+    return KHAREBENEY_SUCCESS;
 }
 
-bool KharebeneyAgent::reset_knowledge_base() {
+KharebeneyErrorCode KharebeneyAgent::reset_knowledge_base() {
     // Сброс всех систем к начальному состоянию
     internal_state = InternalState();
     balance_manager = BalanceManager();
@@ -397,5 +447,5 @@ bool KharebeneyAgent::reset_knowledge_base() {
     last_update_time = esp_timer_get_time() / 1000;
 
     printf("Knowledge base reset complete\n");
-    return true;
+    return KHAREBENEY_SUCCESS;
 }

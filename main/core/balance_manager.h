@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include "../config.h"
+#include "error_handling.h"
 
 // Структура для записи действия
 typedef struct {
@@ -41,6 +42,9 @@ public:
     // Сериализация
     size_t serialize(uint8_t* buffer, size_t buffer_size) const;
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
+    
+    // Метод валидации состояния
+    bool validate_state() const;
 };
 
 #endif // BALANCE_MANAGER_H

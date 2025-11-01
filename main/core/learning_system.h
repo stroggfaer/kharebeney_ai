@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 #include "../config.h"
+#include "error_handling.h"
 
 typedef struct {
     std::string action;
@@ -55,6 +56,9 @@ public:
     // Сериализация
     size_t serialize(uint8_t* buffer, size_t buffer_size) const;
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
+    
+    // Метод валидации состояния
+    bool validate_state() const;
 };
 
 #endif // LEARNING_SYSTEM_H

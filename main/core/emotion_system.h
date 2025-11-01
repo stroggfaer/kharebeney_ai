@@ -8,6 +8,7 @@
 #include "../config.h"
 #include "specialized_pools.h"  // Подключаем пулы памяти
 #include "simple_systems.h"     // Подключаем определение PooledString
+#include "error_handling.h"
 
 // Структура эмоции
 typedef struct {
@@ -40,6 +41,9 @@ public:
     // Сериализация
     size_t serialize(uint8_t* buffer, size_t buffer_size) const;
     bool deserialize(const uint8_t* buffer, size_t buffer_size);
+    
+    // Метод валидации состояния
+    bool validate_state() const;
 };
 
 #endif // EMOTION_SYSTEM_H

@@ -139,13 +139,25 @@ void BalanceManager::record_action(const char* action, bool success) {
 
 size_t BalanceManager::serialize(uint8_t* buffer, size_t buffer_size) const {
     size_t required_size = sizeof(float) * 2 + sizeof(float) * 6 + sizeof(uint32_t) +
-                          action_history.size() * (sizeof(uint32_t) + 1 + 20); // approx string size
+                          action_history.size() * (sizeof(uint32_t) + 1 + 20 + 1); // timestamp + success + action_len + action + null_terminator
 
-    if (buffer_size < required_size || !buffer) {
-        return required_size;
+    if (!buffer) {
+        printf("Error: BalanceManager serialize - null buffer\n");
+        return 0;
+    }
+
+    if (buffer_size < required_size) {
+        printf("Error: BalanceManager serialize - insufficient buffer size. Required: %zu, Available: %zu\n", required_size, buffer_size);
+        return 0;
     }
 
     uint8_t* ptr = buffer;
+
+    // Проверяем, достаточно ли места для базовых данных
+    if (ptr + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
+        printf("Error: BalanceManager serialize - buffer overflow when writing basic data\n");
+        return 0;
+    }
 
     // Сохраняем rates
     memcpy(ptr, &exploration_rate, sizeof(float));
@@ -163,6 +175,11 @@ size_t BalanceManager::serialize(uint8_t* buffer, size_t buffer_size) const {
     ptr += sizeof(uint32_t);
 
     for (const auto& record : action_history) {
+        if (ptr + sizeof(uint32_t) + 1 + 1 + 20 > buffer + buffer_size) {
+            printf("Error: BalanceManager serialize - buffer overflow during history serialization\n");
+            return 0;
+        }
+        
         uint32_t timestamp = record.timestamp;
         uint8_t success = record.success ? 1 : 0;
         uint8_t action_len = std::min((size_t)19, record.action.length());
@@ -181,11 +198,23 @@ size_t BalanceManager::serialize(uint8_t* buffer, size_t buffer_size) const {
 }
 
 bool BalanceManager::deserialize(const uint8_t* buffer, size_t buffer_size) {
-    if (buffer_size < sizeof(float) * 8 + sizeof(uint32_t) || !buffer) {
+    if (!buffer) {
+        printf("Error: BalanceManager deserialize - null buffer\n");
+        return false;
+    }
+    
+    if (buffer_size < sizeof(float) * 8 + sizeof(uint32_t)) {
+        printf("Error: BalanceManager deserialize - insufficient buffer size\n");
         return false;
     }
 
     const uint8_t* ptr = buffer;
+
+    // Проверяем, достаточно ли места для базовых данных
+    if (ptr + sizeof(float) * 8 + sizeof(uint32_t) > buffer + buffer_size) {
+        printf("Error: BalanceManager deserialize - buffer underflow when reading basic data\n");
+        return false;
+    }
 
     // Загружаем rates
     memcpy(&exploration_rate, ptr, sizeof(float));
@@ -206,7 +235,10 @@ bool BalanceManager::deserialize(const uint8_t* buffer, size_t buffer_size) {
     action_history.reserve(std::min((uint32_t)max_history, history_size));
 
     for (uint32_t i = 0; i < history_size && i < max_history; ++i) {
-        if (ptr - buffer + sizeof(uint32_t) + 2 > buffer_size) break;
+        if (ptr + sizeof(uint32_t) + 2 > buffer + buffer_size) {
+            printf("Error: BalanceManager deserialize - buffer underflow during history deserialization\n");
+            return false;
+        }
 
         ActionRecord record;
         memcpy(&record.timestamp, ptr, sizeof(uint32_t));
@@ -221,7 +253,10 @@ bool BalanceManager::deserialize(const uint8_t* buffer, size_t buffer_size) {
         memcpy(&action_len, ptr, sizeof(uint8_t));
         ptr += sizeof(uint8_t);
 
-        if (ptr - buffer + action_len > buffer_size) break;
+        if (ptr + action_len > buffer + buffer_size) {
+            printf("Error: BalanceManager deserialize - buffer underflow when reading action data\n");
+            return false;
+        }
 
         record.action.assign((const char*)ptr, action_len);
         ptr += action_len;
@@ -229,5 +264,72 @@ bool BalanceManager::deserialize(const uint8_t* buffer, size_t buffer_size) {
         action_history.push_back(record);
     }
 
+    return true;
+}
+
+bool BalanceManager::validate_state() const {
+    // Проверяем значения с плавающей точкой
+    if (!validate_float_range(exploration_rate, 0.0f, 1.0f)) {
+        printf("Validation error: exploration_rate out of range: %f\n", exploration_rate);
+        return false;
+    }
+    
+    if (!validate_float_range(exploitation_rate, 0.0f, 1.0f)) {
+        printf("Validation error: exploitation_rate out of range: %f\n", exploitation_rate);
+        return false;
+    }
+    
+    // Проверяем, что сумма exploration_rate и exploitation_rate близка к 1.0
+    if (exploration_rate + exploitation_rate < 0.99f || exploration_rate + exploitation_rate > 1.01f) {
+        printf("Validation error: exploration_rate + exploitation_rate != 1.0: %f + %f = %f\n",
+               exploration_rate, exploitation_rate, exploration_rate + exploitation_rate);
+        return false;
+    }
+    
+    // Проверяем приоритеты состояний
+    for (int i = 0; i < 6; i++) {
+        if (!validate_float_range(state_priorities[i], 0.0f, 1.0f)) {
+            printf("Validation error: state_priorities[%d] out of range: %f\n", i, state_priorities[i]);
+            return false;
+        }
+        
+        // Проверяем, что значение не является NaN
+        if (state_priorities[i] != state_priorities[i]) {
+            printf("Validation error: state_priorities[%d] is NaN\n", i);
+            return false;
+        }
+    }
+    
+    // Проверяем целочисленные значения
+    if (!validate_uint32_range(max_history, 10000)) { // Максимум 10000 записей в истории
+        printf("Validation error: max_history out of range: %u\n", (unsigned int)max_history);
+        return false;
+    }
+    
+    if (!validate_uint32_range(last_update_time, 10000)) { // Максимальное значение времени
+        printf("Validation error: last_update_time out of range: %u\n", (unsigned int)last_update_time);
+        return false;
+    }
+    
+    if (!validate_float_range(adaptation_rate, 0.0f, 1.0f)) {
+        printf("Validation error: adaptation_rate out of range: %f\n", adaptation_rate);
+        return false;
+    }
+    
+    // Проверяем историю действий
+    if (action_history.size() > max_history) {
+        printf("Validation error: action_history size exceeds max_history: %zu > %u\n",
+               action_history.size(), (unsigned int)max_history);
+        return false;
+    }
+    
+    // Проверяем каждую запись в истории
+    for (const auto& record : action_history) {
+        if (!validate_uint32_range(record.timestamp, 100000)) { // Максимальное значение времени
+            printf("Validation error: timestamp in history out of range: %u\n", (unsigned int)record.timestamp);
+            return false;
+        }
+    }
+    
     return true;
 }

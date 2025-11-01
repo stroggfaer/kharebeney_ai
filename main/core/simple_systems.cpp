@@ -327,8 +327,14 @@ void MemorySystem::get_memory_summary(uint32_t* total, uint32_t* ret, uint32_t* 
 
 // Добавляем методы сериализации и десериализации для MemorySystem
 size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
-    if (!buffer || buffer_size < sizeof(uint32_t) * 3) {
-        return 0; // Буфер слишком мал для базовой информации
+    if (!buffer) {
+        printf("Error: MemorySystem serialize - null buffer\n");
+        return 0;
+    }
+    
+    if (buffer_size < sizeof(uint32_t) * 3) {
+        printf("Error: MemorySystem serialize - insufficient buffer size for basic info\n");
+        return 0;
     }
 
     size_t offset = 0;
@@ -358,40 +364,41 @@ size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
                                sizeof(LifecycleInfo) + // lifecycle_stage
                                EMBEDDING_DIM * sizeof(float) + // embedding data
                                sizeof(uint32_t); // количество элементов в context
-        
+         
         if (offset + required_space > buffer_size) {
+            printf("Error: MemorySystem serialize - insufficient buffer size. Required: %zu, Available: %zu\n", offset + required_space, buffer_size);
             return 0; // Буфер слишком мал
         }
 
         // Сохраняем длину строки action
-                *(uint32_t*)(buffer + offset) = memory.action.get_length();
-                offset += sizeof(uint32_t);
+        *(uint32_t*)(buffer + offset) = memory.action.get_length();
+        offset += sizeof(uint32_t);
                 
-                // Сохраняем строку action
-                if (memory.action.c_str()) {
-                    strcpy((char*)(buffer + offset), memory.action.c_str());
-                    offset += memory.action.get_length() + 1;
-                } else {
-                    *(char*)(buffer + offset) = '\0';
-                    offset += 1;
-                }
+        // Сохраняем строку action
+        if (memory.action.c_str()) {
+            strcpy((char*)(buffer + offset), memory.action.c_str());
+            offset += memory.action.get_length() + 1;
+        } else {
+            *(char*)(buffer + offset) = '\0';
+            offset += 1;
+        }
                 
-                // Сохраняем importance
-                *(float*)(buffer + offset) = memory.importance;
-                offset += sizeof(float);
+        // Сохраняем importance
+        *(float*)(buffer + offset) = memory.importance;
+        offset += sizeof(float);
                 
-                // Сохраняем длину строки emotion
-                *(uint32_t*)(buffer + offset) = memory.emotion.get_length();
-                offset += sizeof(uint32_t);
+        // Сохраняем длину строки emotion
+        *(uint32_t*)(buffer + offset) = memory.emotion.get_length();
+        offset += sizeof(uint32_t);
                 
-                // Сохраняем строку emotion
-                if (memory.emotion.c_str()) {
-                    strcpy((char*)(buffer + offset), memory.emotion.c_str());
-                    offset += memory.emotion.get_length() + 1;
-                } else {
-                    *(char*)(buffer + offset) = '\0';
-                    offset += 1;
-                }
+        // Сохраняем строку emotion
+        if (memory.emotion.c_str()) {
+            strcpy((char*)(buffer + offset), memory.emotion.c_str());
+            offset += memory.emotion.get_length() + 1;
+        } else {
+            *(char*)(buffer + offset) = '\0';
+            offset += 1;
+        }
         
         // Сохраняем timestamp
         *(uint32_t*)(buffer + offset) = memory.timestamp;
@@ -414,6 +421,12 @@ size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
         
         // Сохраняем элементы контекста
         for (const auto& ctx_pair : memory.context) {
+            // Проверяем, достаточно ли места
+            if (offset + sizeof(uint32_t) + ctx_pair.first.length() + 1 + sizeof(float) > buffer_size) {
+                printf("Error: MemorySystem serialize - insufficient buffer size during context serialization\n");
+                return 0;
+            }
+            
             // Сохраняем длину ключа
             *(uint32_t*)(buffer + offset) = ctx_pair.first.length();
             offset += sizeof(uint32_t);
@@ -432,7 +445,13 @@ size_t MemorySystem::serialize(uint8_t* buffer, size_t buffer_size) const {
 }
 
 bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
-    if (!buffer || buffer_size < sizeof(uint32_t) * 4) {
+    if (!buffer) {
+        printf("Error: MemorySystem deserialize - null buffer\n");
+        return false;
+    }
+    
+    if (buffer_size < sizeof(uint32_t) * 4) {
+        printf("Error: MemorySystem deserialize - insufficient buffer size for basic info\n");
         return false;
     }
 
@@ -446,6 +465,12 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
     consolidations = *(uint32_t*)(buffer + offset);
     offset += sizeof(uint32_t);
 
+    // Проверяем, достаточно ли места для чтения количества воспоминаний
+    if (offset + sizeof(uint32_t) > buffer_size) {
+        printf("Error: MemorySystem deserialize - buffer underflow when reading memory count\n");
+        return false;
+    }
+    
     // Восстанавливаем количество воспоминаний
     uint32_t memory_count = *(uint32_t*)(buffer + offset);
     offset += sizeof(uint32_t);
@@ -456,6 +481,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
     // Восстанавливаем каждое воспоминание
     for (uint32_t i = 0; i < memory_count; i++) {
         if (offset + sizeof(uint32_t) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading action length\n");
             return false; // Недостаточно данных
         }
 
@@ -464,6 +490,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         offset += sizeof(uint32_t);
         
         if (offset + action_len + 1 > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading action string\n");
             return false; // Недостаточно данных
         }
         
@@ -472,6 +499,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         offset += action_len + 1;
         
         if (offset + sizeof(float) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading importance\n");
             return false; // Недостаточно данных
         }
         
@@ -480,6 +508,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         offset += sizeof(float);
         
         if (offset + sizeof(uint32_t) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading emotion length\n");
             return false; // Недостаточно данных
         }
         
@@ -488,6 +517,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         offset += sizeof(uint32_t);
         
         if (offset + emotion_len + 1 > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading emotion string\n");
             return false; // Недостаточно данных
         }
         
@@ -496,6 +526,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         offset += emotion_len + 1;
         
         if (offset + sizeof(uint32_t) + sizeof(LifecycleInfo) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading timestamp and lifecycle\n");
             return false; // Недостаточно данных
         }
         
@@ -511,6 +542,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         // Восстанавливаем embedding
         Embedding embedding;
         if (offset + EMBEDDING_DIM * sizeof(float) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading embedding\n");
             return false; // Недостаточно данных
         }
         
@@ -520,6 +552,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         }
         
         if (offset + sizeof(uint32_t) > buffer_size) {
+            printf("Error: MemorySystem deserialize - buffer underflow when reading context size\n");
             return false; // Недостаточно данных
         }
         
@@ -532,6 +565,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         // Восстанавливаем элементы контекста
         for (uint32_t j = 0; j < context_size; j++) {
             if (offset + sizeof(uint32_t) > buffer_size) {
+                printf("Error: MemorySystem deserialize - buffer underflow when reading context key length\n");
                 return false; // Недостаточно данных
             }
             
@@ -540,6 +574,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
             offset += sizeof(uint32_t);
             
             if (offset + key_len + 1 > buffer_size) {
+                printf("Error: MemorySystem deserialize - buffer underflow when reading context key\n");
                 return false; // Недостаточно данных
             }
             
@@ -548,6 +583,7 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
             offset += key_len + 1;
             
             if (offset + sizeof(float) > buffer_size) {
+                printf("Error: MemorySystem deserialize - buffer underflow when reading context value\n");
                 return false; // Недостаточно данных
             }
             
@@ -571,5 +607,80 @@ bool MemorySystem::deserialize(const uint8_t* buffer, size_t buffer_size) {
         memories.push_back(record);
     }
 
+    return true;
+}
+
+bool MemorySystem::validate_state() const {
+    // Проверяем целочисленные значения
+    if (!validate_uint32_range(max_memories, 10000)) { // Максимум 10000 воспоминаний
+        printf("Validation error: max_memories out of range: %u\n", (unsigned int)max_memories);
+        return false;
+    }
+    
+    if (!validate_uint32_range(retrievals, 1000000)) { // Максимум 1000000 обращений
+        printf("Validation error: retrievals out of range: %u\n", (unsigned int)retrievals);
+        return false;
+    }
+    
+    if (!validate_uint32_range(consolidations, 1000000)) { // Максимум 1000000 консолидаций
+        printf("Validation error: consolidations out of range: %u\n", (unsigned int)consolidations);
+        return false;
+    }
+    
+    // Проверяем размер вектора воспоминаний
+    if (memories.size() > max_memories) {
+        printf("Validation error: memories size exceeds max_memories: %zu > %u\n",
+               memories.size(), (unsigned int)max_memories);
+        return false;
+    }
+    
+    // Проверяем каждое воспоминание
+    for (const auto& memory : memories) {
+        // Проверяем важность
+        if (!validate_float_range(memory.importance, 0.0f, 1.0f)) {
+            printf("Validation error: memory importance out of range: %f\n", memory.importance);
+            return false;
+        }
+        
+        // Проверяем, что значение не является NaN
+        if (memory.importance != memory.importance) {
+            printf("Validation error: memory importance is NaN\n");
+            return false;
+        }
+        
+        // Проверяем timestamp
+        if (!validate_uint32_range(memory.timestamp, 100000)) { // Максимальное значение времени
+            printf("Validation error: memory timestamp out of range: %u\n", (unsigned int)memory.timestamp);
+            return false;
+        }
+        
+        // Проверяем эмбеддинг (проверяем, что значения не являются NaN)
+        for (int i = 0; i < EMBEDDING_DIM; i++) {
+            if (memory.embedding.data[i] != memory.embedding.data[i]) { // Проверка на NaN
+                printf("Validation error: memory embedding data[%d] is NaN\n", i);
+                return false;
+            }
+            
+            if (!validate_float_range(memory.embedding.data[i], -1.0f, 1.0f)) {
+                printf("Validation error: memory embedding data[%d] out of range: %f\n", i, memory.embedding.data[i]);
+                return false;
+            }
+        }
+        
+        // Проверяем контекст
+        for (const auto& ctx_pair : memory.context) {
+            if (!validate_float_range(ctx_pair.second, 0.0f, 1.0f)) {
+                printf("Validation error: memory context value out of range: %f for key %s\n",
+                       ctx_pair.second, ctx_pair.first.c_str());
+                return false;
+            }
+            
+            if (ctx_pair.second != ctx_pair.second) { // Проверка на NaN
+                printf("Validation error: memory context value is NaN for key %s\n", ctx_pair.first.c_str());
+                return false;
+            }
+        }
+    }
+    
     return true;
 }
