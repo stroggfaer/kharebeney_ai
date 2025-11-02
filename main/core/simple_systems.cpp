@@ -168,6 +168,14 @@ const char* DecisionEngine::decide(const float* states, const float* sensor_data
                 if (a == 5 && states[5] > 0.7f) action_value *= 1.2f; // explore
             }
             
+            // ВАЖНО: Учитываем, что веса действий могут быть уже модифицированы
+            // промтами, поэтому увеличиваем их влияние, чтобы они не были
+            // перекрыты другими факторами
+            if (weights[a] > 1.0f) {
+                // Если вес действия выше базового, увеличиваем его влияние
+                action_value *= 1.1f; // Увеличиваем влияние модифицированных весов
+            }
+            
             if (action_value > best_value) {
                 best_value = action_value;
                 best_action = a;

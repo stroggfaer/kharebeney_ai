@@ -51,6 +51,9 @@ void AgentTest::runAllTests(KharebeneyAgent* agent) {
     // Тестирование системы логирования
     testLoggingSystem(agent);
 
+    // Тестирование влияния промтов на поведение
+    testPromptInfluenceOnBehavior(agent);
+
     printf("=== КОНЕЦ ДИАГНОСТИКИ АГЕНТА ===\n\n");
 }
 
@@ -310,7 +313,8 @@ void AgentTest::runMultiLevelTest(KharebeneyAgent* agent) {
     testLifecycleSystem(agent);
     testEmbeddingSystem(agent);
     testPerformance(agent);
-    
+    testPromptInfluenceOnBehavior(agent);
+
     printf("\n=== ЗАВЕРШЕНО МНОГОУРОВНЕВОЕ ТЕСТИРОВАНИЕ ===\n");
 }
 
@@ -976,4 +980,120 @@ void AgentTest::testLoggingSystem(KharebeneyAgent* agent) {
     printf("  Сообщения должны появляться в UART выводе ESP32\n");
 
     printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ СИСТЕМЫ ЛОГИРОВАНИЯ ---\n");
+}
+
+void AgentTest::testPromptInfluenceOnBehavior(KharebeneyAgent* agent) {
+    printf("\n--- ТЕСТИРОВАНИЕ ВЛИЯНИЯ ПРОМТОВ НА ПОВЕДЕНИЕ АГЕНТА ---\n");
+    
+    // Сохраняем исходное состояние
+    const char* initial_action = agent->get_current_action();
+    const InternalStates* initial_states = agent->get_internal_states();
+    const Emotion* initial_emotion = agent->get_emotional_state();
+    
+    printf("Исходное состояние:\n");
+    printf("  Текущее действие: %s\n", initial_action ? initial_action : "нет");
+    printf(" Голод: %.3f, Счастье: %.3f, Здоровье: %.3f\n",
+           initial_states->hunger, initial_states->happiness, initial_states->health);
+    printf("  Энергия: %.3f, Социальность: %.3f, Любопытство: %.3f\n",
+           initial_states->energy, initial_states->social, initial_states->curiosity);
+    printf("  Текущая эмоция: %s (интенсивность: %.3f)\n",
+           initial_emotion ? initial_emotion->name.c_str() : "нет",
+           initial_emotion ? initial_emotion->intensity : 0.0f);
+    
+    // Тестируем влияние промта на социальное поведение
+    printf("\n--- УСТАНОВКА ПРОМТА НА СОЦИАЛЬНОЕ ПОВЕДЕНИЕ ---\n");
+    agent->set_prompt("social_test", "Be more social and interact with user", true, 300); // 5 минут
+    
+    // Выполняем несколько обновлений и наблюдаем за изменениями
+    printf("Поведение после установки социального промта:\n");
+    for (int i = 0; i < 5; i++) {
+        const char* action = agent->update();
+        const InternalStates* states = agent->get_internal_states();
+        const Emotion* emotion = agent->get_emotional_state();
+        
+        printf(" #%d: Действие: %s, Социальность: %.3f, Эмоция: %s\n",
+               i+1, action ? action : "нет", states->social,
+               emotion ? emotion->name.c_str() : "нет");
+    }
+    
+    // Тестируем влияние промта на исследовательское поведение
+    printf("\n--- УСТАНОВКА ПРОМТА НА ИССЛЕДОВАТЕЛЬСКОЕ ПОВЕДЕНИЕ ---\n");
+    agent->set_prompt("explore_test", "Be curious and explore environment", true, 300); // 5 минут
+    
+    printf("Поведение после установки исследовательского промта:\n");
+    for (int i = 0; i < 5; i++) {
+        const char* action = agent->update();
+        const InternalStates* states = agent->get_internal_states();
+        const Emotion* emotion = agent->get_emotional_state();
+        
+        printf(" #%d: Действие: %s, Любопытство: %.3f, Эмоция: %s\n",
+               i+1, action ? action : "нет", states->curiosity,
+               emotion ? emotion->name.c_str() : "нет");
+    }
+    
+    // Тестируем влияние промта на обучение
+    printf("\n--- УСТАНОВКА ПРОМТА НА ОБУЧЕНИЕ ---\n");
+    agent->set_prompt("learning_test", "Focus on learning and practicing skills", true, 300); // 5 минут
+    
+    printf("Поведение после установки промта на обучение:\n");
+    for (int i = 0; i < 5; i++) {
+        const char* action = agent->update();
+        const InternalStates* states = agent->get_internal_states();
+        const Emotion* emotion = agent->get_emotional_state();
+        
+        printf(" #%d: Действие: %s, Счастье: %.3f, Эмоция: %s\n",
+               i+1, action ? action : "нет", states->happiness,
+               emotion ? emotion->name.c_str() : "нет");
+    }
+    
+    // Тестируем комбинацию промтов
+    printf("\n--- ТЕСТИРОВАНИЕ КОМБИНАЦИИ ПРОМТОВ ---\n");
+    agent->set_prompt("combined_test", "Be social, curious and learn", true, 300); // 5 минут
+    
+    printf("Поведение с комбинацией промтов:\n");
+    for (int i = 0; i < 5; i++) {
+        const char* action = agent->update();
+        const InternalStates* states = agent->get_internal_states();
+        const Emotion* emotion = agent->get_emotional_state();
+        
+        printf(" #%d: Действие: %s, Социальность: %.3f, Любопытство: %.3f, Эмоция: %s\n",
+               i+1, action ? action : "нет", states->social, states->curiosity,
+               emotion ? emotion->name.c_str() : "нет");
+    }
+    
+    // Проверяем сброс промтов
+    printf("\n--- СБРОС ПРОМТОВ И НАБЛЮДЕНИЕ ЗА ВОЗВРАТОМ К НОРМАЛЬНОМУ ПОВЕДЕНИЮ ---\n");
+    agent->get_prompt_system().unset_prompt("social_test");
+    agent->get_prompt_system().unset_prompt("explore_test");
+    agent->get_prompt_system().unset_prompt("learning_test");
+    agent->get_prompt_system().unset_prompt("combined_test");
+    
+    printf("Поведение после сброса промтов:\n");
+    for (int i = 0; i < 5; i++) {
+        const char* action = agent->update();
+        const InternalStates* states = agent->get_internal_states();
+        const Emotion* emotion = agent->get_emotional_state();
+        
+        printf(" #%d: Действие: %s, Социальность: %.3f, Любопытство: %.3f, Эмоция: %s\n",
+               i+1, action ? action : "нет", states->social, states->curiosity,
+               emotion ? emotion->name.c_str() : "нет");
+    }
+    
+    // Проверяем параметры активных промтов
+    printf("\n--- ПРОВЕРКА ПАРАМЕТРОВ АКТИВНЫХ ПРОМТОВ ---\n");
+    PromptParams active_params = agent->get_prompt_system().get_active_prompt_params();
+    printf("Текущие параметры промтов:\n");
+    printf("  Изменения состояний: голод=%.3f, счастье=%.3f, здоровье=%.3f, энергия=%.3f, социальность=%.3f, любопытство=%.3f\n",
+           active_params.hunger_change, active_params.happiness_change, active_params.health_change,
+           active_params.energy_change, active_params.social_change, active_params.curiosity_change);
+    printf(" Приоритеты действий: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f, wait=%.2f\n",
+           active_params.action_priority[0], active_params.action_priority[1], active_params.action_priority[2],
+           active_params.action_priority[3], active_params.action_priority[4], active_params.action_priority[5],
+           active_params.action_priority[6]);
+    printf("  Режимы: обучение=%s, социальный=%s, исследовательский=%s\n",
+           active_params.learning_mode ? "вкл" : "выкл",
+           active_params.social_mode ? "вкл" : "выкл",
+           active_params.exploratory_mode ? "вкл" : "выкл");
+    
+    printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ ВЛИЯНИЯ ПРОМТОВ НА ПОВЕДЕНИЕ ---\n");
 }
