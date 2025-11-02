@@ -10,6 +10,7 @@ idf_component_register(
          "screen/study/screen_study.cpp"
          "screen/discipline/screen_discipline.cpp"
          "screen/settings/screen_settings.cpp"
+         "screen/test/screen_test.cpp"
          "lib/utlis.cpp"
          "core/embedding.cpp"
          "core/simple_systems.cpp"

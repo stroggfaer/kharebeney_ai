@@ -17,6 +17,9 @@
 #include "discipline/screen_discipline.h"
 #include "settings/screen_settings.h"
 #include "main/screen_main.h"
+#if DIAGNOSTIC == 1
+#include "test/screen_test.h"
+#endif
 #include "../lib/utlis.h"
 
 // ────────────────────────────────────────────────
@@ -24,6 +27,7 @@
 // ────────────────────────────────────────────────
 static const char* topMenu[] = {"E", "G", "M", "T"};
 static const char* bottomMenu[] = {"C", "Y", "D", "S"};
+
 static const int topCount = 4;
 static const int bottomCount = 4;
 
@@ -81,8 +85,12 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
 // ────────────────────────────────────────────────
 void menu_init(SSD1306_t* oled) {
     ssd1306_clear_screen(oled, false);
-    MenuState initState = { .selectedIndex = 0, .currentScreen = 'E', .mode = SCREEN_MAIN };
-    menu_draw(oled, &initState);
+    #if DIAGNOSTIC == 1
+       draw_screen_test(oled);
+    #else
+       MenuState initState = { .selectedIndex = 0, .currentScreen = 'E', .mode = SCREEN_MAIN };
+       menu_draw(oled, &initState);
+    #endif
 }
 
 // ────────────────────────────────────────────────
@@ -92,37 +100,6 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
    // bool showMenu = should_show_menu(state->currentScreen);
     // Подменю (экраны)
     if (state->mode == SCREEN_SUBMENU) {
-        // Перед отрисовкой экрана — показать верхнее и нижнее меню, кроме Settings
-        if (state->currentScreen != 'S' && state->currentScreen != 's') {
-            // Рисуем верхнее и нижнее меню статически
-            char topBuf[32] = "";
-            char bottomBuf[32] = "";
-
-            for (int i = 0; i < topCount; i++) {
-                char tmp[8];
-                if (topMenu[i][0] == state->currentScreen)
-                    snprintf(tmp, sizeof(tmp), "[%s] ", topMenu[i]);
-                else
-                    snprintf(tmp, sizeof(tmp), " %s  ", topMenu[i]);
-                strcat(topBuf, tmp);
-            }
-
-            for (int i = 0; i < bottomCount; i++) {
-                char tmp[8];
-                if (bottomMenu[i][0] == state->currentScreen)
-                    snprintf(tmp, sizeof(tmp), "[%s] ", bottomMenu[i]);
-                else
-                    snprintf(tmp, sizeof(tmp), " %s  ", bottomMenu[i]);
-                strcat(bottomBuf, tmp);
-            }
-
-            ssd1306_display_text(oled, 0, topBuf, strlen(topBuf), false);
-            ssd1306_display_text(oled, 6, bottomBuf, strlen(bottomBuf), false);
-
-            // Обновляем статус (часы, батарея)
-            menu_update_status(oled);
-        }
-
         // Теперь рисуем содержимое выбранного экрана
         switch (state->currentScreen) {
             case 'E': draw_screen_food(oled); break;
@@ -146,7 +123,7 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
     // Главный экран
     ssd1306_clear_screen(oled, false);
     draw_top_bottom_menu(oled, state);
-    draw_screen_main(oled);
+    draw_screen_main(oled);     
 
     // Время + батарея
     char timeBuf[16], battBuf[8], status[32];
@@ -157,11 +134,6 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
 
     ssd1306_show_buffer(oled);
 }
-
-
-
-
-
 
 // ────────────────────────────────────────────────
 // 🔁 Обновление статуса (часы + батарея)
@@ -181,25 +153,31 @@ void menu_update_status(SSD1306_t* oled) {
 // 🎮 Обработка кнопок
 // ────────────────────────────────────────────────
 void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, int btnC) {
-    if (btnA == 0 && state->mode == SCREEN_MAIN) {
-        // Переключение пунктов меню
-        state->selectedIndex = (state->selectedIndex + 1) % (topCount + bottomCount);
-        menu_draw(oled, state);
-    }
+    if (DIAGNOSTIC == 1) {
+       
+    } else {
 
-    if (btnB == 0 && state->mode == SCREEN_MAIN) {
-        // Переход в подменю
-        if (state->selectedIndex < topCount)
-            state->currentScreen = topMenu[state->selectedIndex][0];
-        else
-            state->currentScreen = bottomMenu[state->selectedIndex - topCount][0];
-        state->mode = SCREEN_SUBMENU;
-        menu_draw(oled, state);
-    }
+        if (btnA == 0 && state->mode == SCREEN_MAIN) {
+            // Переключение пунктов меню
+            state->selectedIndex = (state->selectedIndex + 1) % (topCount + bottomCount);
+            menu_draw(oled, state);
+        }
 
-    if (btnC == 0 && state->mode == SCREEN_SUBMENU) {
-        // Возврат в главное меню
-        state->mode = SCREEN_MAIN;
-        menu_draw(oled, state);
+        if (btnB == 0 && state->mode == SCREEN_MAIN) {
+            // Переход в подменю
+            if (state->selectedIndex < topCount)
+                state->currentScreen = topMenu[state->selectedIndex][0];
+            else
+                state->currentScreen = bottomMenu[state->selectedIndex - topCount][0];
+            state->mode = SCREEN_SUBMENU;
+            menu_draw(oled, state);
+        }
+
+        if (btnC == 0 && state->mode == SCREEN_SUBMENU) {
+            // Возврат в главное меню
+            state->mode = SCREEN_MAIN;
+            menu_draw(oled, state);
+        }
     }
+  
 }

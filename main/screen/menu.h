@@ -7,7 +7,8 @@
 
 typedef enum {
     SCREEN_MAIN,
-    SCREEN_SUBMENU
+    SCREEN_SUBMENU,
+    SCREEN_TEST
 } ScreenMode;
 
 typedef struct {
@@ -31,5 +32,8 @@ void draw_screen_study(SSD1306_t* oled);
 void draw_screen_discipline(SSD1306_t* oled);
 void draw_screen_settings(SSD1306_t* oled);
 void draw_screen_main(SSD1306_t* oled);
+#if DIAGNOSTIC == 1
+void draw_screen_test(SSD1306_t* oled);
+#endif
 
 #endif // MENU_H
