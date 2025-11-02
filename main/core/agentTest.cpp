@@ -801,11 +801,16 @@ void AgentTest::testPromptSystem(KharebeneyAgent* agent) {
     printf("  После исследовательского промта: %s\n", action_after_explore_prompt ? action_after_explore_prompt : "нет");
     
     // Оценка эффективности системы промтов
-    bool behavior_changed = (strcmp(initial_action ? initial_action : "",
-                                   action_after_social_prompt ? action_after_social_prompt : "") != 0) ||
-                           (strcmp(initial_action ? initial_action : "",
-                                   action_after_explore_prompt ? action_after_explore_prompt : "") != 0);
-    
+    bool behavior_changed = false;
+    if (initial_action && action_after_social_prompt && action_after_explore_prompt) {
+        behavior_changed = (strcmp(initial_action, action_after_social_prompt) != 0) ||
+                          (strcmp(initial_action, action_after_explore_prompt) != 0) ||
+                          (strcmp(action_after_social_prompt, action_after_explore_prompt) != 0);
+    } else {
+        // Если есть хотя бы одно действие, считаем что поведение изменилось
+        behavior_changed = (initial_action != nullptr) || (action_after_social_prompt != nullptr) || (action_after_explore_prompt != nullptr);
+    }
+
     printf(" Поведение изменилось под воздействием промтов: %s\n", behavior_changed ? "ДА" : "НЕТ");
     
     printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ СИСТЕМЫ ПРОМТОВ ---\n");

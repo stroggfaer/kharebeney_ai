@@ -48,7 +48,7 @@ public:
     ~InternalState() = default;
 
     void update();
-    void perform_action(const char* action);
+    bool perform_action(const char* action);
     const InternalStates* get_states() const { return &states; }
     void set_states(const InternalStates* new_states);
     uint32_t get_critical_states() const;

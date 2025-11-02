@@ -70,7 +70,7 @@ void InternalState::update() {
     }
 }
 
-void InternalState::perform_action(const char* action) {
+bool InternalState::perform_action(const char* action) {
     int action_index = -1;
 
     // Определяем индекс действия
@@ -88,17 +88,17 @@ void InternalState::perform_action(const char* action) {
         // Проверяем, достаточно ли энергии для выполнения действия
         float energy_cost = 0.0f;
         if (strcmp(action, "explore") == 0) {
-            energy_cost = 0.2f;  // explore требует больше энергии
+            energy_cost = 0.15f;  // explore требует меньше энергии
         } else if (strcmp(action, "play") == 0) {
-            energy_cost = 0.15f; // play требует среднюю энергию
+            energy_cost = 0.1f; // play требует среднюю энергию
         } else if (strcmp(action, "socialize") == 0) {
-            energy_cost = 0.1f;  // socialize требует немного энергии
+            energy_cost = 0.05f;  // socialize требует немного энергии
         } else if (strcmp(action, "heal") == 0) {
-            energy_cost = 0.05f; // heal требует немного энергии
+            energy_cost = 0.03f; // heal требует меньше энергии
         } else if (strcmp(action, "rest") == 0) {
-            energy_cost = -0.1f; // rest восстанавливает энергию
+            energy_cost = -0.2f; // rest восстанавливает больше энергии
         } else if (strcmp(action, "feed") == 0) {
-            energy_cost = 0.05f; // feed требует немного энергии
+            energy_cost = 0.02f; // feed требует меньше энергии
         } else if (strcmp(action, "wait") == 0) {
             energy_cost = 0.0f;  // wait не требует энергии
         }
@@ -106,9 +106,9 @@ void InternalState::perform_action(const char* action) {
         // Проверяем, достаточно ли энергии для действия
         if (states.energy < energy_cost && energy_cost > 0) {
             printf("Action %s failed: insufficient energy. Required: %.2f, Available: %.2f\n",
-                   action, energy_cost, states.energy);
+                    action, energy_cost, states.energy);
             // Логируем отказ выполнения действия из-за нехватки энергии
-            return; // Не выполняем действие, если недостаточно энергии
+            return false; // Возвращаем false при неудаче
         }
 
         // Применяем эффекты
@@ -126,7 +126,9 @@ void InternalState::perform_action(const char* action) {
 
         normalize_states();
         printf("Action performed: %s, energy cost: %.2f\n", action, energy_cost);
+        return true; // Возвращаем true при успехе
     }
+    return false; // Возвращаем false если действие не найдено
 }
 
 void InternalState::set_states(const InternalStates* new_states) {

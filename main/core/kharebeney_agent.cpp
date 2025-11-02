@@ -130,7 +130,7 @@ void KharebeneyAgent::act_enhanced(const char* action) {
     Embedding pre_embedding = EmbeddingConverter::states_to_embedding((const float*)pre_state);
 
     // Выполняем действие
-    internal_state.perform_action(action);
+    bool action_success = internal_state.perform_action(action);
 
     const InternalStates* post_state = internal_state.get_states();
 
@@ -145,7 +145,7 @@ void KharebeneyAgent::act_enhanced(const char* action) {
     const Emotion* emotion = emotion_system.get_current_emotion();
 
     memory_system.store_memory(action, (const float*)pre_state, importance,
-                              emotion ? emotion->name.c_str() : "neutral", &lifecycle_info);
+                               emotion ? emotion->name.c_str() : "neutral", &lifecycle_info);
 
     // Создаем комбинированный эмбеддинг для хранения в памяти
     std::string emotion_str = emotion ? emotion->name.c_str() : "neutral";
@@ -158,10 +158,10 @@ void KharebeneyAgent::act_enhanced(const char* action) {
     knowledge_base.record_action(action, (const float*)pre_state, (const float*)post_state);
 
     // Обучаемся на опыте с анализом изменений состояний
-    learning_system.learn_from_experience(action, true, (const float*)pre_state, (const float*)post_state);
+    learning_system.learn_from_experience(action, action_success, (const float*)pre_state, (const float*)post_state);
 
     // Обновляем Q-таблицу на основе награды (успеха)
-    float reward = importance; // Используем важность как базовую награду
+    float reward = action_success ? importance : -importance * 0.5f; // Штраф за неудачу
     const char* actions[] = {"feed", "play", "heal", "rest", "socialize", "explore", "wait"};
     int action_idx = -1;
     for (int i = 0; i < 7; i++) {
@@ -175,7 +175,7 @@ void KharebeneyAgent::act_enhanced(const char* action) {
     }
 
     // Записываем действие в менеджер баланса
-    balance_manager.record_action(action, true);
+    balance_manager.record_action(action, action_success);
 }
 
 float KharebeneyAgent::calculate_memory_importance(const char* action, const InternalStates* pre_state,
