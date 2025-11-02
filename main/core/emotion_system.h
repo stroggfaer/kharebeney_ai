@@ -45,6 +45,9 @@ public:
     
     // Метод валидации состояния
     bool validate_state() const;
+    
+    // Метод для диагностики - получения всех эмоций
+    const std::vector<Emotion>& get_all_emotions() const { return emotions; }
 };
 
 #endif // EMOTION_SYSTEM_H

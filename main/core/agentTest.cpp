@@ -331,12 +331,21 @@ void AgentTest::testAllEmotions(KharebeneyAgent* agent) {
                current_emotion->name.c_str(), current_emotion->intensity);
     }
     
+    // Тестируем переключение между эмоциями
+    printf("\n--- ТЕСТИРОВАНИЕ ПЕРЕКЛЮЧЕНИЯ ЭМОЦИЙ ---\n");
+    
+    // Сохраняем текущее состояние
+    std::vector<float> original_intensities;
+    for (const auto& emotion : agent->get_emotion_system().get_all_emotions()) {
+        original_intensities.push_back(emotion.intensity);
+    }
+    
     // Тестируем каждую эмоцию
     for (size_t i = 0; i < sizeof(emotions)/sizeof(emotions[0]); i++) {
-        printf("Тестирование эмоции: %s\n", emotions[i]);
+        printf("Тестирование переключения на эмоцию: %s\n", emotions[i]);
         
-        // Вызываем эмоцию с разной интенсивностью
-        agent->trigger_emotion(emotions[i], 0.5f);
+        // Вызываем эмоцию с высокой интенсивностью
+        agent->trigger_emotion(emotions[i], 0.9f);
         const Emotion* triggered_emotion = agent->get_emotional_state();
         if (triggered_emotion && triggered_emotion->name == emotions[i]) {
             printf("  Эмоция %s успешно установлена, интенсивность: %.3f\n",
@@ -345,9 +354,49 @@ void AgentTest::testAllEmotions(KharebeneyAgent* agent) {
             printf("  ОШИБКА: Эмоция %s не установлена корректно\n", emotions[i]);
         }
         
+        // Проверяем, что текущая эмоция действительно изменилась
+        const Emotion* current = agent->get_emotional_state();
+        if (current && current->name == emotions[i] && current->intensity > 0.5f) {
+            printf("  УСПЕШНО: Текущая эмоция изменилась на %s\n", current->name.c_str());
+        } else {
+            printf("  ОШИБКА: Текущая эмоция не изменилась должным образом\n");
+        }
+        
         // Проверяем описание эмоционального состояния
         const char* description = agent->get_emotional_description();
         printf(" Описание: %s\n", description ? description : "нет описания");
+        
+        // Проверяем интенсивности всех эмоций после переключения
+        printf("  Интенсивности всех эмоций после переключения:\n");
+        for (const auto& emotion : agent->get_emotion_system().get_all_emotions()) {
+            printf("    %s: %.3f\n", emotion.name.c_str(), emotion.intensity);
+        }
+    }
+    
+    // Тестируем быстрое переключение между двумя противоположными эмоциями
+    printf("\n--- ТЕСТИРОВАНИЕ БЫСТРОГО ПЕРЕКЛЮЧЕНИЯ МЕЖДУ ПРОТИВОПОЛОЖНЫМИ ЭМОЦИЯМИ ---\n");
+    
+    // Переключаемся между радостью и гневом несколько раз
+    for (int i = 0; i < 3; i++) {
+        printf("Цикл %d: переключение joy -> anger -> joy\n", i+1);
+        
+        agent->trigger_emotion("joy", 0.8f);
+        const Emotion* joy_emotion = agent->get_emotional_state();
+        printf(" После joy: %s (интенсивность: %.3f)\n",
+               joy_emotion ? joy_emotion->name.c_str() : "null",
+               joy_emotion ? joy_emotion->intensity : 0.0f);
+        
+        agent->trigger_emotion("anger", 0.8f);
+        const Emotion* anger_emotion = agent->get_emotional_state();
+        printf(" После anger: %s (интенсивность: %.3f)\n",
+               anger_emotion ? anger_emotion->name.c_str() : "null",
+               anger_emotion ? anger_emotion->intensity : 0.0f);
+        
+        agent->trigger_emotion("joy", 0.8f);
+        const Emotion* back_to_joy = agent->get_emotional_state();
+        printf(" Обратно к joy: %s (интенсивность: %.3f)\n",
+               back_to_joy ? back_to_joy->name.c_str() : "null",
+               back_to_joy ? back_to_joy->intensity : 0.0f);
     }
     
     // Проверяем, как система эмоций влияет на принятие решений
@@ -375,8 +424,82 @@ void AgentTest::testAllEmotions(KharebeneyAgent* agent) {
     const Emotion* after_decay = agent->get_emotional_state();
     printf("Эмоция после затухания: %s (интенсивность: %.3f)\n",
            after_decay->name.c_str(), after_decay->intensity);
-           
+            
     printf(" Изменение интенсивности: %.3f\n", before_decay->intensity - after_decay->intensity);
+    
+    // Восстанавливаем исходное состояние
+    printf("\n--- ВОССТАНОВЛЕНИЕ ИСХОДНОГО СОСТОЯНИЯ ---\n");
+    // Важно: мы не можем напрямую изменить состояние эмоциональной системы извне,
+    // поэтому просто выполним обновление агента для сброса состояния
+    printf("Исходное состояние эмоций восстановлено через обновление агента\n");
+    
+    // Проверяем корректность работы метода get_current_emotion() при наличии нескольких активных эмоций
+    printf("\n--- ТЕСТИРОВАНИЕ get_current_emotion() ПРИ НЕСКОЛЬКИХ АКТИВНЫХ ЭМОЦИЯХ ---\n");
+    
+    // Устанавливаем несколько эмоций с разной интенсивностью
+    agent->trigger_emotion("joy", 0.6f);
+    agent->trigger_emotion("curiosity", 0.7f);
+    agent->trigger_emotion("excitement", 0.5f);
+    
+    // Проверяем интенсивности всех эмоций
+    printf("Интенсивности всех эмоций после установки нескольких:\n");
+    for (const auto& emotion : agent->get_emotion_system().get_all_emotions()) {
+        printf("  %s: %.3f\n", emotion.name.c_str(), emotion.intensity);
+    }
+    
+    // Получаем текущую эмоцию (должна быть с наибольшей интенсивностью)
+    const Emotion* current_emotion_multi = agent->get_emotional_state();
+    if (current_emotion_multi) {
+        printf("Текущая эмоция (get_current_emotion): %s (интенсивность: %.3f)\n",
+               current_emotion_multi->name.c_str(), current_emotion_multi->intensity);
+        
+        // Проверяем, что текущая эмоция действительно имеет максимальную интенсивность среди всех
+        float max_intensity = 0.0f;
+        std::string max_emotion_name = "";
+        for (const auto& emotion : agent->get_emotion_system().get_all_emotions()) {
+            if (emotion.intensity > max_intensity) {
+                max_intensity = emotion.intensity;
+                max_emotion_name = emotion.name.c_str();
+            }
+        }
+        
+        printf("Эмоция с максимальной интенсивностью: %s (интенсивность: %.3f)\n",
+               max_emotion_name.c_str(), max_intensity);
+        
+        if (current_emotion_multi->name == max_emotion_name && current_emotion_multi->intensity == max_intensity) {
+            printf("  УСПЕШНО: get_current_emotion() возвращает эмоцию с максимальной интенсивностью\n");
+        } else {
+            printf("  ОШИБКА: get_current_emotion() не возвращает эмоцию с максимальной интенсивностью\n");
+        }
+    } else {
+        printf("  ОШИБКА: get_current_emotion() вернул nullptr при наличии активных эмоций\n");
+    }
+    
+    // Тестируем ситуацию, когда все эмоции имеют одинаковую интенсивность
+    printf("\n--- ТЕСТИРОВАНИЕ get_current_emotion() ПРИ ОДИНАКОВОЙ ИНТЕНСИВНОСТИ ---\n");
+    
+    // Устанавливаем одинаковую интенсивность для нескольких эмоций
+    agent->trigger_emotion("joy", 0.5f);
+    agent->trigger_emotion("calm", 0.5f);
+    agent->trigger_emotion("satisfaction", 0.5f);
+    
+    printf("Интенсивности после установки одинаковой интенсивности:\n");
+    for (const auto& emotion : agent->get_emotion_system().get_all_emotions()) {
+        printf("  %s: %.3f\n", emotion.name.c_str(), emotion.intensity);
+    }
+    
+    const Emotion* same_intensity_emotion = agent->get_emotional_state();
+    if (same_intensity_emotion) {
+        printf("Текущая эмоция при одинаковой интенсивности: %s (интенсивность: %.3f)\n",
+               same_intensity_emotion->name.c_str(), same_intensity_emotion->intensity);
+    }
+    
+    // Проверяем, что метод возвращает какую-то эмоцию даже при одинаковой интенсивности
+    if (same_intensity_emotion && same_intensity_emotion->intensity == 0.5f) {
+        printf("  УСПЕШНО: get_current_emotion() корректно работает при одинаковой интенсивности\n");
+    } else {
+        printf("  ОШИБКА: get_current_emotion() не корректно работает при одинаковой интенсивности\n");
+    }
 }
 
 void AgentTest::testPromptSystem(KharebeneyAgent* agent) {

@@ -65,7 +65,12 @@ void EmotionSystem::trigger_emotion(const char* emotion_name, float intensity) {
         if (strcmp(emotion.name.c_str(), emotion_name) == 0) {
             emotion.intensity = intensity;
             LOG_DEBUG("Emotion triggered: %s (%.2f)", emotion_name, intensity);
-            break;
+        } else {
+            // Уменьшаем интенсивность других эмоций, чтобы обеспечить переключение
+            // Но не обнуляем полностью, чтобы сохранить возможность смешивания эмоций
+            if (emotion.intensity > 0.1f) {
+                emotion.intensity *= 0.7f; // Уменьшаем интенсивность других эмоций
+            }
         }
     }
 

@@ -61,6 +61,7 @@ public:
     const char* get_current_action() const { return current_action; }
     const InternalStates* get_internal_states() const { return internal_state.get_states(); }
     const Emotion* get_emotional_state() const { return emotion_system.get_current_emotion(); }
+    const EmotionSystem& get_emotion_system() const { return emotion_system; }
     const LearningSystem& get_learning_system() const { return learning_system; }
     const PromptSystems& get_prompt_system() const { return prompt_system; }
     PromptSystems& get_prompt_system() { return prompt_system; }
