@@ -34,22 +34,25 @@ void Embedding::normalize() {
 
 float Embedding::cosine_similarity(const Embedding& other) const {
     float dot_product = 0.0f;
-    float norm_a = 0.0f;
-    float norm_b = 0.0f;
-    
+    float norm_a_sq = 0.0f;
+    float norm_b_sq = 0.0f;
+
+    // Оптимизированный однопроходный расчет
     for (int i = 0; i < EMBEDDING_DIM; i++) {
         dot_product += data[i] * other.data[i];
-        norm_a += data[i] * data[i];
-        norm_b += other.data[i] * other.data[i];
+        norm_a_sq += data[i] * data[i];
+        norm_b_sq += other.data[i] * other.data[i];
     }
-    
-    norm_a = std::sqrt(norm_a);
-    norm_b = std::sqrt(norm_b);
-    
-    if (norm_a == 0.0f || norm_b == 0.0f) {
+
+    // Избегаем повторного вычисления sqrt для проверки нулевых норм
+    if (norm_a_sq <= 0.0f || norm_b_sq <= 0.0f) {
         return 0.0f;
     }
-    
+
+    // Вычисляем нормы только один раз
+    float norm_a = std::sqrt(norm_a_sq);
+    float norm_b = std::sqrt(norm_b_sq);
+
     return dot_product / (norm_a * norm_b);
 }
 

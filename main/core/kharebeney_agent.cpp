@@ -1,4 +1,5 @@
 #include "kharebeney_agent.h"
+#include "specialized_pools.h"
 #include <esp_timer.h>
 #include <cstring>
 #include <cmath>
@@ -21,6 +22,10 @@ KharebeneyAgent::KharebeneyAgent() :
     MemorySystemPool::init();
     EmotionSystemPool::init();
     KnowledgeBasePool::init();
+    SearchCachePool::init();
+
+    // Инициализируем кэш поиска
+    global_search_cache.init();
     
     LOG_INFO("KharebeneyAgent initialized");
 }

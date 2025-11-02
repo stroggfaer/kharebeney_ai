@@ -1,4 +1,6 @@
 #include "simple_systems.h"
+#include "specialized_pools.h"
+#include "simple_logger.h"
 #include <esp_timer.h>
 #include <algorithm>
 #include <cstring>
@@ -282,6 +284,34 @@ void MemorySystem::store_embedding(const char* action, const Embedding& pre_stat
 std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embedding& query_embedding, float threshold) const {
     MemorySystem* non_const_this = const_cast<MemorySystem*>(this);
     non_const_this->retrievals++;
+
+    // Создаем хэш запроса для кэширования
+    uint32_t query_hash = 0;
+    for (int i = 0; i < EMBEDDING_DIM; i++) {
+        uint32_t float_bits = *reinterpret_cast<const uint32_t*>(&query_embedding.data[i]);
+        query_hash = query_hash * 31 + float_bits;
+    }
+
+    // Проверяем кэш
+    SearchCache* cache = get_safe_search_cache();
+    if (cache) {
+        SearchCacheEntry* cached_entry = cache->find(query_hash, threshold);
+        if (cached_entry) {
+            LOG_DEBUG("Cache hit for embedding search, hash: %u", query_hash);
+            // Восстанавливаем результаты из кэша
+            std::vector<MemoryRecord> cached_results;
+            const MemoryRecord* records_ptr = static_cast<const MemoryRecord*>(cached_entry->results_data);
+
+            for (uint32_t i = 0; i < cached_entry->result_count; i++) {
+                cached_results.push_back(records_ptr[i]);
+            }
+
+            return cached_results;
+        }
+    }
+
+    // Измеряем время выполнения
+    int64_t start_time = esp_timer_get_time();
     std::vector<MemoryRecord> results;
 
     for (const auto& memory : memories) {
@@ -298,6 +328,28 @@ std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embed
             float sim_b = b.embedding.cosine_similarity(query_embedding);
             return sim_a > sim_b;
         });
+
+    int64_t end_time = esp_timer_get_time();
+    LOG_DEBUG("Embedding search completed in %lld us, results: %zu", end_time - start_time, results.size());
+
+    // Кэшируем результаты (упрощенная версия)
+    if (!results.empty() && results.size() <= 10 && cache) { // Кэшируем только небольшие результаты
+        // Сериализуем результаты для кэширования
+        size_t data_size = results.size() * sizeof(MemoryRecord);
+        
+        // Проверяем, достаточно ли места в кэше
+        size_t current_cache_usage = SearchCachePool::get_used_size();
+        size_t available_space = SearchCachePool::get_total_size() - current_cache_usage;
+        
+        if (data_size <= available_space / 2) { // Ограничиваем размер данных до половины свободного места
+            void* serialized_data = SEARCH_CACHE_ALLOC(data_size);
+            if (serialized_data) {
+                memcpy(serialized_data, results.data(), data_size);
+                cache->store(query_hash, threshold, results.size(), serialized_data, data_size);
+                LOG_DEBUG("Cached embedding search results, hash: %u", query_hash);
+            }
+        }
+    }
 
     return results;
 }
