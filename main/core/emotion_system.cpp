@@ -38,16 +38,20 @@ void EmotionSystem::update() {
     uint32_t time_delta = current_time - last_update_time;
 
     if (time_delta > 0) {
-        LOG_DEBUG("Updating emotions, time delta: %u ms", time_delta);
+        LOG_DEBUG("Updating emotions, time delta=%u ms", time_delta);
         
         // Затухание эмоций
         for (auto& emotion : emotions) {
             if (emotion.intensity > 0) {
                 float old_intensity = emotion.intensity;
-                emotion.intensity = std::max(0.0f, emotion.intensity - decay_rate * time_delta / 100.0f);
+                // Исправляем расчет затухания: используем правильные единицы времени и коэффициент
+                emotion.intensity = std::max(0.0f, emotion.intensity - decay_rate * time_delta / 1000.0f);
                 if (old_intensity > 0 && emotion.intensity == 0) {
                     LOG_DEBUG("Emotion %s decayed to zero", emotion.name.c_str());
                 }
+                // Логируем изменение интенсивности для отладки
+                LOG_DEBUG("Emotion %s intensity changed from %.3f to %.3f",
+                          emotion.name.c_str(), old_intensity, emotion.intensity);
             }
         }
 
@@ -64,7 +68,7 @@ void EmotionSystem::trigger_emotion(const char* emotion_name, float intensity) {
     for (auto& emotion : emotions) {
         if (strcmp(emotion.name.c_str(), emotion_name) == 0) {
             emotion.intensity = intensity;
-            LOG_DEBUG("Emotion triggered: %s (%.2f)", emotion_name, intensity);
+            LOG_DEBUG("Emotion triggered: emotion=%s, intensity=%.2f", emotion_name, intensity);
         } else {
             // Уменьшаем интенсивность других эмоций, чтобы обеспечить переключение
             // Но не обнуляем полностью, чтобы сохранить возможность смешивания эмоций
@@ -286,7 +290,7 @@ bool EmotionSystem::validate_state() const {
     }
     
     if (!validate_uint32_range(max_active_emotions, 20)) { // Максимум 20 активных эмоций
-        LOG_ERROR("Validation error: max_active_emotions out of range: %u", (unsigned int)max_active_emotions);
+        LOG_ERROR("Validation error: max_active_emotions out of range=%u", (unsigned int)max_active_emotions);
         return false;
     }
     

@@ -135,6 +135,9 @@ void BalanceManager::record_action(const char* action, bool success) {
     if (action_history.size() > max_history) {
         action_history.erase(action_history.begin());
     }
+    
+    // Логируем результат действия для отладки
+    printf("Action recorded: %s, success: %s\n", action, success ? "true" : "false");
 }
 
 size_t BalanceManager::serialize(uint8_t* buffer, size_t buffer_size) const {

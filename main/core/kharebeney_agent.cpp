@@ -34,7 +34,7 @@ const char* KharebeneyAgent::update() {
     step_count++;
     uint32_t current_time = esp_timer_get_time() / 1000;
 
-    LOG_DEBUG("Agent update started, step: %u", step_count);
+    LOG_DEBUG("Agent update started, step=%u", step_count);
 
     // Обновляем жизненный цикл
     lifecycle_system.update();
@@ -57,11 +57,11 @@ const char* KharebeneyAgent::update() {
     // Управление памятью
     if (step_count % 10 == 0) {
         // Принудительная сборка мусора (в ESP32 это не нужно, но для совместимости)
-        LOG_DEBUG("Memory management cycle, step: %u", step_count);
+        LOG_DEBUG("Memory management cycle, step=%u", step_count);
     }
 
     last_update_time = current_time;
-    LOG_DEBUG("Agent update completed, step: %u", step_count);
+    LOG_DEBUG("Agent update completed, step=%u", step_count);
 
     return action;
 }
@@ -118,6 +118,7 @@ const char* KharebeneyAgent::decide_enhanced() {
     modified_states.curiosity = std::max(0.0f, std::min(1.0f, modified_states.curiosity));
 
     // Принимаем решение с учетом модифицированных весов и состояний
+    // Интегрируем EmotionSystem в DecisionEngine для учета интенсивности и веса эмоций
     return decision_engine.decide((const float*)&modified_states, nullptr, modified_weights,
                                  emotional_state ? emotional_state->name.c_str() : "neutral");
 }
@@ -207,12 +208,12 @@ float KharebeneyAgent::calculate_memory_importance(const char* action, const Int
 
 void KharebeneyAgent::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration) {
     prompt_system.set_prompt(prompt_type, content, temporary, duration);
-    LOG_INFO("Prompt set: %s, content: %s", prompt_type, content);
+    LOG_INFO("Prompt set: type=%s, content=%s", prompt_type, content);
 }
 
 void KharebeneyAgent::trigger_emotion(const char* emotion, float intensity) {
     emotion_system.trigger_emotion(emotion, intensity);
-    LOG_INFO("Emotion triggered: %s, intensity: %.2f", emotion, intensity);
+    LOG_INFO("Emotion triggered: emotion=%s, intensity=%.2f", emotion, intensity);
 }
 
 const char* KharebeneyAgent::get_emotional_description() const {

@@ -77,7 +77,14 @@ void LearningSystem::learn_from_experience(const char* action, bool success, con
         success_history.erase(success_history.begin());
     }
 
-    LOG_DEBUG("Learning: %s, success: %d, exp: +%.2f", action, actual_success, exp_gain);
+    // Логируем результат для отладки
+    LOG_DEBUG("Learning: action=%s, success=%d, exp=+%.2f", action, actual_success, exp_gain);
+    
+    // Добавляем логирование для анализа успеха
+    if (pre_states && post_states) {
+        LOG_DEBUG("Success analysis for action %s: pre_hunger=%.2f, post_hunger=%.2f, pre_health=%.2f, post_health=%.2f",
+                  action, pre_states[0], post_states[0], pre_states[1], post_states[1]);
+    }
 }
 
 float LearningSystem::calculate_experience_gain(const char* action, bool success, const float* context) const {
@@ -140,7 +147,7 @@ void LearningSystem::check_level_up() {
 
     if (experience_points >= required_exp) {
         learning_level++;
-        LOG_INFO("Learning level up! New level: %u", (unsigned int)learning_level);
+        LOG_INFO("Learning level up! New level=%u", (unsigned int)learning_level);
 
         // Бонус за уровень
         for (int i = 0; i < 8; ++i) {
@@ -211,10 +218,10 @@ void LearningSystem::optimize_learning() {
 
         if (success_rate < 0.3f) {
             learning_rate = std::min(0.02f, learning_rate * 1.1f);
-            LOG_INFO("Increased learning rate due to low success rate (%.2f)", success_rate);
+            LOG_INFO("Increased learning rate due to low success rate=%.2f", success_rate);
         } else if (success_rate > 0.8f) {
             learning_rate = std::max(0.005f, learning_rate * 0.9f);
-            LOG_INFO("Decreased learning rate due to high success rate (%.2f)", success_rate);
+            LOG_INFO("Decreased learning rate due to high success rate=%.2f", success_rate);
         }
     }
 

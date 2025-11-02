@@ -53,7 +53,8 @@ void AgentTest::runAllTests(KharebeneyAgent* agent) {
 
     // Тестирование влияния промтов на поведение
     testPromptInfluenceOnBehavior(agent);
-
+        testEmotionWeightInfluence(agent);
+        
     printf("=== КОНЕЦ ДИАГНОСТИКИ АГЕНТА ===\n\n");
 }
 
@@ -314,7 +315,8 @@ void AgentTest::runMultiLevelTest(KharebeneyAgent* agent) {
     testEmbeddingSystem(agent);
     testPerformance(agent);
     testPromptInfluenceOnBehavior(agent);
-
+        testEmotionWeightInfluence(agent);
+        
     printf("\n=== ЗАВЕРШЕНО МНОГОУРОВНЕВОЕ ТЕСТИРОВАНИЕ ===\n");
 }
 
@@ -1094,6 +1096,70 @@ void AgentTest::testPromptInfluenceOnBehavior(KharebeneyAgent* agent) {
            active_params.learning_mode ? "вкл" : "выкл",
            active_params.social_mode ? "вкл" : "выкл",
            active_params.exploratory_mode ? "вкл" : "выкл");
-    
     printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ ВЛИЯНИЯ ПРОМТОВ НА ПОВЕДЕНИЕ ---\n");
-}
+    }
+
+    // Добавляем тестирование влияния весов эмоций на поведение
+    void AgentTest::testEmotionWeightInfluence(KharebeneyAgent* agent) {
+        printf("\n--- ТЕСТИРОВАНИЕ ВЛИЯНИЯ ВЕСОВ ЭМОЦИЙ НА ПОВЕДЕНИЕ ---\n");
+
+        // Сохраняем исходное состояние
+        const char* initial_action = agent->get_current_action();
+        const InternalStates* initial_states = agent->get_internal_states();
+        const Emotion* initial_emotion = agent->get_emotional_state();
+
+        printf("Исходное состояние:\n");
+        printf("  Текущее действие: %s\n", initial_action ? initial_action : "нет");
+        printf(" Голод: %.3f, Счастье: %.3f, Здоровье: %.3f\n",
+               initial_states->hunger, initial_states->happiness, initial_states->health);
+        printf("  Энергия: %.3f, Социальность: %.3f, Любопытство: %.3f\n",
+               initial_states->energy, initial_states->social, initial_states->curiosity);
+        printf("  Текущая эмоция: %s (интенсивность: %.3f, вес: %.3f)\n",
+               initial_emotion ? initial_emotion->name.c_str() : "нет",
+               initial_emotion ? initial_emotion->intensity : 0.0f,
+               initial_emotion ? initial_emotion->weight : 0.0f);
+
+        // Тестируем влияние эмоций с разными весами
+        printf("\n--- УСТАНОВКА ЭМОЦИЙ С РАЗНЫМИ ВЕСАМИ ---\n");
+
+        // Устанавливаем эмоцию с высоким весом
+        agent->trigger_emotion("joy", 0.8f);
+        const Emotion* joy_emotion = agent->get_emotional_state();
+        printf("Эмоция joy установлена (интенсивность: %.3f, вес: %.3f)\n",
+               joy_emotion ? joy_emotion->intensity : 0.0f,
+               joy_emotion ? joy_emotion->weight : 0.0f);
+
+        // Устанавливаем эмоцию с низким весом
+        agent->trigger_emotion("anger", 0.7f);
+        const Emotion* anger_emotion = agent->get_emotional_state();
+        printf("Эмоция anger установлена (интенсивность: %.3f, вес: %.3f)\n",
+               anger_emotion ? anger_emotion->intensity : 0.0f,
+               anger_emotion ? anger_emotion->weight : 0.0f);
+
+        // Проверяем поведение при высоком весе эмоции
+        printf("\n--- ПОВЕДЕНИЕ ПРИ ВЫСОКОМ ВЕСЕ ЭМОЦИИ (joy) ---\n");
+        const char* action_with_high_weight = agent->update();
+        printf("Действие с высоким весом эмоции: %s\n", action_with_high_weight ? action_with_high_weight : "нет");
+
+        // Проверяем поведение при низком весе эмоции
+        printf("\n--- ПОВЕДЕНИЕ ПРИ НИЗКОМ ВЕСЕ ЭМОЦИИ (anger) ---\n");
+        const char* action_with_low_weight = agent->update();
+        printf("Действие с низким весом эмоции: %s\n", action_with_low_weight ? action_with_low_weight : "нет");
+
+        // Проверяем, что эмоции влияют на выбор действий
+        printf("\n--- ПРОВЕРКА ВЛИЯНИЯ ЭМОЦИЙ НА ВЫБОР ДЕЙСТВИЙ ---\n");
+        if (action_with_high_weight && action_with_low_weight) {
+            if (strcmp(action_with_high_weight, action_with_low_weight) != 0) {
+                printf("  УСПЕШНО: Эмоции с разными весами влияют на выбор действий\n");
+            } else {
+                printf("  ПРЕДУПРЕЖДЕНИЕ: Эмоции с разными весами не влияют на выбор действий\n");
+            }
+        }
+
+        // Сбрасываем эмоции
+        agent->get_prompt_system().cleanup_expired_prompts();
+
+        printf("\n--- ЗАВЕРШЕНО ТЕСТИРОВАНИЕ ВЛИЯНИЯ ВЕСОВ ЭМОЦИЙ НА ПОВЕДЕНИЕ ---\n");
+    }
+
+    

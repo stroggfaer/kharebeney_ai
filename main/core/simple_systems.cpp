@@ -1,6 +1,7 @@
 #include "simple_systems.h"
 #include "specialized_pools.h"
 #include "simple_logger.h"
+#include "emotion_system.h"  // Добавляем для доступа к Emotion
 #include <esp_timer.h>
 #include <algorithm>
 #include <cstring>
@@ -290,6 +291,7 @@ void MemorySystem::store_embedding(const char* action, const Embedding& pre_stat
 }
 
 std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embedding& query_embedding, float threshold) const {
+    // Увеличиваем счетчик обращений
     MemorySystem* non_const_this = const_cast<MemorySystem*>(this);
     non_const_this->retrievals++;
 
@@ -305,7 +307,7 @@ std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embed
     if (cache) {
         SearchCacheEntry* cached_entry = cache->find(query_hash, threshold);
         if (cached_entry) {
-            LOG_DEBUG("Cache hit for embedding search, hash: %u", query_hash);
+            LOG_DEBUG("Cache hit for embedding search, hash=%u", query_hash);
             // Восстанавливаем результаты из кэша
             std::vector<MemoryRecord> cached_results;
             const MemoryRecord* records_ptr = static_cast<const MemoryRecord*>(cached_entry->results_data);
@@ -322,20 +324,25 @@ std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embed
     int64_t start_time = esp_timer_get_time();
     std::vector<MemoryRecord> results;
 
+    // Предварительно фильтруем воспоминания по порогу схожести
+    std::vector<std::pair<MemoryRecord, float>> filtered_memories;
     for (const auto& memory : memories) {
         float similarity = memory.embedding.cosine_similarity(query_embedding);
         if (similarity >= threshold) {
-            results.push_back(memory);
+            filtered_memories.push_back({memory, similarity});
         }
     }
 
-    // Сортируем по схожести
-    std::sort(results.begin(), results.end(),
-        [&query_embedding](const MemoryRecord& a, const MemoryRecord& b) {
-            float sim_a = a.embedding.cosine_similarity(query_embedding);
-            float sim_b = b.embedding.cosine_similarity(query_embedding);
-            return sim_a > sim_b;
+    // Сортируем по схожести (только отфильтрованные)
+    std::sort(filtered_memories.begin(), filtered_memories.end(),
+        [](const std::pair<MemoryRecord, float>& a, const std::pair<MemoryRecord, float>& b) {
+            return a.second > b.second;
         });
+
+    // Преобразуем обратно в вектор MemoryRecord
+    for (const auto& pair : filtered_memories) {
+        results.push_back(pair.first);
+    }
 
     int64_t end_time = esp_timer_get_time();
     LOG_DEBUG("Embedding search completed in %lld us, results: %zu", end_time - start_time, results.size());
@@ -354,7 +361,7 @@ std::vector<MemoryRecord> MemorySystem::search_memories_by_embedding(const Embed
             if (serialized_data) {
                 memcpy(serialized_data, results.data(), data_size);
                 cache->store(query_hash, threshold, results.size(), serialized_data, data_size);
-                LOG_DEBUG("Cached embedding search results, hash: %u", query_hash);
+                LOG_DEBUG("Cached embedding search results, hash=%u", query_hash);
             }
         }
     }
@@ -367,11 +374,56 @@ std::vector<MemoryRecord> MemorySystem::search_memories(const char* query) const
     non_const_this->retrievals++;
     std::vector<MemoryRecord> results;
 
+    // Создаем хэш запроса для кэширования
+    uint32_t query_hash = 0;
+    if (query) {
+        for (int i = 0; query[i] != '\0'; i++) {
+            query_hash = query_hash * 31 + query[i];
+        }
+    }
+
+    // Проверяем кэш
+    SearchCache* cache = get_safe_search_cache();
+    if (cache) {
+        SearchCacheEntry* cached_entry = cache->find(query_hash, 0.0f); // Для текстового поиска threshold = 0.0f
+        if (cached_entry) {
+            LOG_DEBUG("Cache hit for text search, hash=%u", query_hash);
+            // Восстанавливаем результаты из кэша
+            std::vector<MemoryRecord> cached_results;
+            const MemoryRecord* records_ptr = static_cast<const MemoryRecord*>(cached_entry->results_data);
+
+            for (uint32_t i = 0; i < cached_entry->result_count; i++) {
+                cached_results.push_back(records_ptr[i]);
+            }
+
+            return cached_results;
+        }
+    }
+
     for (const auto& memory : memories) {
         std::string mem_str = std::string(memory.action.c_str() ? memory.action.c_str() : "") + " " +
                              std::string(memory.emotion.c_str() ? memory.emotion.c_str() : "");
         if (mem_str.find(query) != std::string::npos) {
             results.push_back(memory);
+        }
+    }
+
+    // Кэшируем результаты (упрощенная версия)
+    if (!results.empty() && results.size() <= 10 && cache) { // Кэшируем только небольшие результаты
+        // Сериализуем результаты для кэширования
+        size_t data_size = results.size() * sizeof(MemoryRecord);
+        
+        // Проверяем, достаточно ли места в кэше
+        size_t current_cache_usage = SearchCachePool::get_used_size();
+        size_t available_space = SearchCachePool::get_total_size() - current_cache_usage;
+        
+        if (data_size <= available_space / 2) { // Ограничиваем размер данных до половины свободного места
+            void* serialized_data = SEARCH_CACHE_ALLOC(data_size);
+            if (serialized_data) {
+                memcpy(serialized_data, results.data(), data_size);
+                cache->store(query_hash, 0.0f, results.size(), serialized_data, data_size); // Для текстового поиска threshold = 0.0f
+                LOG_DEBUG("Cached text search results, hash=%u", query_hash);
+            }
         }
     }
 

@@ -85,6 +85,32 @@ void InternalState::perform_action(const char* action) {
     if (action_index >= 0) {
         ActionEffect effect = action_effects[action_index];
 
+        // Проверяем, достаточно ли энергии для выполнения действия
+        float energy_cost = 0.0f;
+        if (strcmp(action, "explore") == 0) {
+            energy_cost = 0.2f;  // explore требует больше энергии
+        } else if (strcmp(action, "play") == 0) {
+            energy_cost = 0.15f; // play требует среднюю энергию
+        } else if (strcmp(action, "socialize") == 0) {
+            energy_cost = 0.1f;  // socialize требует немного энергии
+        } else if (strcmp(action, "heal") == 0) {
+            energy_cost = 0.05f; // heal требует немного энергии
+        } else if (strcmp(action, "rest") == 0) {
+            energy_cost = -0.1f; // rest восстанавливает энергию
+        } else if (strcmp(action, "feed") == 0) {
+            energy_cost = 0.05f; // feed требует немного энергии
+        } else if (strcmp(action, "wait") == 0) {
+            energy_cost = 0.0f;  // wait не требует энергии
+        }
+
+        // Проверяем, достаточно ли энергии для действия
+        if (states.energy < energy_cost && energy_cost > 0) {
+            printf("Action %s failed: insufficient energy. Required: %.2f, Available: %.2f\n",
+                   action, energy_cost, states.energy);
+            // Логируем отказ выполнения действия из-за нехватки энергии
+            return; // Не выполняем действие, если недостаточно энергии
+        }
+
         // Применяем эффекты
         if (action_index == 0) { // feed - hunger уменьшается
             states.hunger = std::max(0.0f, states.hunger + effect.hunger);
@@ -94,12 +120,12 @@ void InternalState::perform_action(const char* action) {
 
         states.happiness = std::min(1.0f, states.happiness + effect.happiness);
         states.health = std::min(1.0f, states.health + effect.health);
-        states.energy = std::min(1.0f, states.energy + effect.energy);
+        states.energy = std::min(1.0f, std::max(0.0f, states.energy + effect.energy - energy_cost)); // Учитываем затраты энергии
         states.social = std::min(1.0f, states.social + effect.social);
         states.curiosity = std::min(1.0f, states.curiosity + effect.curiosity);
 
         normalize_states();
-        printf("Action performed: %s\n", action);
+        printf("Action performed: %s, energy cost: %.2f\n", action, energy_cost);
     }
 }
 

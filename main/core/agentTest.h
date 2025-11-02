@@ -26,13 +26,15 @@ private:
     static void testMemoryPools(KharebeneyAgent* agent);
     static void testLoggingSystem(KharebeneyAgent* agent);
     static void testPromptInfluenceOnBehavior(KharebeneyAgent* agent);
-
 public:
     // Основной метод для запуска всех тестов
     static void runAllTests(KharebeneyAgent* agent);
     
     // Метод для многоуровневого тестирования
     static void runMultiLevelTest(KharebeneyAgent* agent);
+    
+    // Тестирование влияния весов эмоций
+    static void testEmotionWeightInfluence(KharebeneyAgent* agent);
 };
 
 #endif // AGENT_TEST_H

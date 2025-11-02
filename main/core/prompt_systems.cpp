@@ -252,11 +252,10 @@ void PromptSystems::apply_prompt_parameters(const PromptParams& params) {
     printf("  social_change: %.3f\n", params.social_change);
     printf("  curiosity_change: %.3f\n", params.curiosity_change);
     
-    printf("  action_priorities: ");
+    printf("  action_priorities: \n");
     for (int i = 0; i < 7; i++) {
-        printf("%.3f ", params.action_priority[i]);
+        printf("    action %d: %.3f\n", i, params.action_priority[i]);
     }
-    printf("\n");
     
     printf("  learning_mode: %s\n", params.learning_mode ? "true" : "false");
     printf("  social_mode: %s\n", params.social_mode ? "true" : "false");
@@ -324,6 +323,24 @@ PromptParams PromptSystems::get_active_prompt_params() const {
     active_params.energy_change = std::max(-1.0f, std::min(1.0f, active_params.energy_change));
     active_params.social_change = std::max(-1.0f, std::min(1.0f, active_params.social_change));
     active_params.curiosity_change = std::max(-1.0f, std::min(1.0f, active_params.curiosity_change));
+    
+    // Логируем активные параметры для отладки
+    printf("Active prompt parameters:\n");
+    printf("  hunger_change: %.3f\n", active_params.hunger_change);
+    printf("  happiness_change: %.3f\n", active_params.happiness_change);
+    printf("  health_change: %.3f\n", active_params.health_change);
+    printf("  energy_change: %.3f\n", active_params.energy_change);
+    printf("  social_change: %.3f\n", active_params.social_change);
+    printf("  curiosity_change: %.3f\n", active_params.curiosity_change);
+    
+    printf("  action_priorities: \n");
+    for (int i = 0; i < 7; i++) {
+        printf("    action %d: %.3f\n", i, active_params.action_priority[i]);
+    }
+    
+    printf("  learning_mode: %s\n", active_params.learning_mode ? "true" : "false");
+    printf("  social_mode: %s\n", active_params.social_mode ? "true" : "false");
+    printf("  exploratory_mode: %s\n", active_params.exploratory_mode ? "true" : "false");
     
     return active_params;
 }
