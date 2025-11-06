@@ -53,6 +53,7 @@ extern "C" void app_main(void) {
     int lastA = 1, lastB = 1, lastC = 1;
     int currentA, currentB, currentC;
 
+    static int update_counter = 0;
     while (1) {
         currentA = gpio_get_level((gpio_num_t)BTN_A_PIN);
         currentB = gpio_get_level((gpio_num_t)BTN_B_PIN);
@@ -75,6 +76,18 @@ extern "C" void app_main(void) {
         lastB = currentB;
         lastC = currentC;
 
-        vTaskDelay(pdMS_TO_TICKS(20));
+        // Обновление агента для синхронизации времени и состояний
+        if (agent) {
+            agent->update();
+        }
+
+        // Обновление активных экранов (например, экрана настройки времени)
+        // Вызываем каждые 50 мс вместо каждых 20 мс для уменьшения мерцания
+        if (++update_counter >= 3) { // 3 * 20мс = 60мс
+            menu_update_active_screen(&oled, &menuState);
+            update_counter = 0;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
 }
