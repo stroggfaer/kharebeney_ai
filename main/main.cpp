@@ -82,12 +82,12 @@ extern "C" void app_main(void) {
         }
 
         // Обновление активных экранов (например, экрана настройки времени)
-        // Вызываем каждые 50 мс вместо каждых 20 мс для уменьшения мерцания
-        if (++update_counter >= 3) { // 3 * 20мс = 60мс
+        // Вызываем каждые 100 мс вместо каждых 20 мс для уменьшения мерцания
+        if (++update_counter >= 5) { // 5 * 20мс = 10мс
             menu_update_active_screen(&oled, &menuState);
             update_counter = 0;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(5));
+        vTaskDelay(pdMS_TO_TICKS(20)); // Увеличиваем задержку с 5 до 20 мс
     }
 }

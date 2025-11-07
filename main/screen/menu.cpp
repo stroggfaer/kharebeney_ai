@@ -152,18 +152,21 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
         return;
     }
     // Главный экран
-    ssd1306_clear_screen(oled, false);
+    // Убираем полную очистку экрана, чтобы избежать мерцания
+    // ssd1306_clear_screen(oled, false);
     printf("Menu draw: MAIN mode, is_menu_show = %d\n", state->is_menu_show);
     if (state->is_menu_show) {
         draw_top_bottom_menu(oled, state);
     
         draw_screen_main(oled);
      
-        // Время + батарея
+        // Время + батарея - обновляем только эту строку
         char timeBuf[16], battBuf[8], status[32];
         get_time_string(timeBuf, sizeof(timeBuf));
         snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
         snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
+        // Очищаем только строку с временем и батареей
+        memset(oled->_page[1]._segs, 0, 128);
         ssd1306_display_text(oled, 1, status, strlen(status), false);
 
         ssd1306_show_buffer(oled);
@@ -180,6 +183,8 @@ void menu_update_status(SSD1306_t* oled) {
     snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
     char status[32];
     snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
+    // Очищаем только строку с временем и батареей
+    memset(oled->_page[1]._segs, 0, 128);
     ssd1306_display_text(oled, 1, status, strlen(status), false);
     ssd1306_show_buffer(oled);
 }
