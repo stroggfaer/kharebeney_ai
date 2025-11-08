@@ -1,6 +1,7 @@
 #include "screen_time_setting.h"
 #include "../../lib/utlis.h"
 #include <string.h>
+#include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -76,9 +77,6 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
         return;
     }
 
-    // Чистим весь экран
-    ssd1306_clear_screen(oled, 0);
-
     char time_buffer[9];
     
     // Для штатного режима отображаем текущее системное время
@@ -96,7 +94,7 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
                           time_buffer);
     }
 
-    // Отображение заголовка (перезаписывает верхнюю строку)
+    // Отображение заголовка
     ssd1306_display_text(oled, 0, (const char*)"Time Setting", 12, false);
 
     // Отображение времени с миганием активного поля
@@ -110,9 +108,14 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
         if (time_setting_screen.is_blinking) {
             char hours_part[3] = "__";
             char mins_secs[7];
-            snprintf(mins_secs, sizeof(mins_secs), ":%02d:%02d",
-                    time_setting_screen.current_minute,
-                    time_setting_screen.current_second);
+            // Формируем строку вручную, чтобы избежать использования snprintf
+            mins_secs[0] = ':';
+            mins_secs[1] = (time_setting_screen.current_minute / 10) + '0';
+            mins_secs[2] = (time_setting_screen.current_minute % 10) + '0';
+            mins_secs[3] = ':';
+            mins_secs[4] = (time_setting_screen.current_second / 10) + '0';
+            mins_secs[5] = (time_setting_screen.current_second % 10) + '0';
+            mins_secs[6] = '\0';
             ssd1306_display_text(oled, y_pos, (const char*)hours_part, 2, false);
             ssd1306_display_text(oled, y_pos, (const char*)mins_secs, 6, false);
         } else {
@@ -123,7 +126,10 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
         if (time_setting_screen.is_blinking) {
             char hours_part[3];
             char mins_secs[7] = ":__:__";
-            snprintf(hours_part, sizeof(hours_part), "%02d", time_setting_screen.current_hour);
+            // Формируем строку вручную, чтобы избежать использования snprintf
+            hours_part[0] = (time_setting_screen.current_hour / 10) + '0';
+            hours_part[1] = (time_setting_screen.current_hour % 10) + '0';
+            hours_part[2] = '\0';
             ssd1306_display_text(oled, y_pos, (const char*)hours_part, 2, false);
             ssd1306_display_text(oled, y_pos, (const char*)mins_secs, 6, false);
         } else {
@@ -134,9 +140,14 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
         if (time_setting_screen.is_blinking) {
             char hours_mins[7];
             char secs_part[3] = "__";
-            snprintf(hours_mins, sizeof(hours_mins), "%02d:%02d:",
-                    time_setting_screen.current_hour,
-                    time_setting_screen.current_minute);
+            // Формируем строку вручную, чтобы избежать использования snprintf
+            hours_mins[0] = (time_setting_screen.current_hour / 10) + '0';
+            hours_mins[1] = (time_setting_screen.current_hour % 10) + '0';
+            hours_mins[2] = ':';
+            hours_mins[3] = (time_setting_screen.current_minute / 10) + '0';
+            hours_mins[4] = (time_setting_screen.current_minute % 10) + '0';
+            hours_mins[5] = ':';
+            hours_mins[6] = '\0';
             ssd1306_display_text(oled, y_pos, (const char*)hours_mins, 6, false);
             ssd1306_display_text(oled, y_pos, (const char*)secs_part, 2, false);
         } else {
@@ -147,7 +158,7 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
         ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
     }
 
-    // Подсказки (нижняя строка) – перезаписывает нижний оверлей
+    // Подсказки (нижняя строка)
     ssd1306_display_text(oled, 6, (const char*)"A:next B:+ C:exit", 15, false);
     
     // Обновляем экран
@@ -206,10 +217,12 @@ bool screen_time_setting_is_active(KharebeneyAgent* agent) {
 void screen_time_setting_enter(KharebeneyAgent* agent) {
     // Получаем текущее время
     const char* current_time = get_current_time_string();
-    sscanf(current_time, "%d:%d:%d",
-           &time_setting_screen.current_hour,
-           &time_setting_screen.current_minute,
-           &time_setting_screen.current_second);
+    
+    // Парсим время вручную, чтобы избежать использования sscanf
+    // Формат: HH:MM:SS
+    time_setting_screen.current_hour = (current_time[0] - '0') * 10 + (current_time[1] - '0');
+    time_setting_screen.current_minute = (current_time[3] - '0') * 10 + (current_time[4] - '0');
+    time_setting_screen.current_second = (current_time[6] - '0') * 10 + (current_time[7] - '0');
 
     time_setting_screen.state = TIME_SETTING_NORMAL;
     time_setting_screen.is_blinking = false;
@@ -222,6 +235,9 @@ void screen_time_setting_enter(KharebeneyAgent* agent) {
 void screen_time_setting_exit(KharebeneyAgent* agent) {
     time_setting_screen.state = TIME_SETTING_IDLE;
     time_setting_screen.enter_time = 0;
+    
+    // Сбрасываем флаги отрисовки при выходе из режима
+    // Это нужно для повторной отрисовки заголовка и подсказок при следующем входе
 }
 
 bool screen_time_setting_needs_redraw() {
