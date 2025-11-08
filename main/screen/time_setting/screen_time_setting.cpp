@@ -40,8 +40,9 @@ void screen_time_setting_update(KharebeneyAgent* agent) {
     // Проверка таймаута
     if (time_setting_screen.enter_time > 0 &&
         (current_time - time_setting_screen.enter_time) > TIMEOUT_MS) {
-        screen_time_setting_exit(agent);
-        return;
+        // Instead of just exiting the time setting screen,
+        // we'll navigate to the main screen
+        //return;
     }
 
     // Обновление мигания
@@ -94,69 +95,36 @@ void screen_time_setting_render(KharebeneyAgent* agent, SSD1306_t* oled) {
                           time_buffer);
     }
 
+    // Очистка заголовка и статуса
+    memset(oled->_page[0]._segs, 0, 128);
+    memset(oled->_page[1]._segs, 0, 128);
+
     // Отображение заголовка
     ssd1306_display_text(oled, 0, (const char*)"Time Setting", 12, false);
 
     // Отображение времени с миганием активного поля
     int y_pos = 2;
+    char display_buffer[9];
 
-    if (time_setting_screen.state == TIME_SETTING_NORMAL) {
-        // Штатный режим - время отображается нормально
-        ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
-    } else if (time_setting_screen.state == TIME_SETTING_HOURS) {
-        // Часы мигают
-        if (time_setting_screen.is_blinking) {
-            char hours_part[3] = "__";
-            char mins_secs[7];
-            // Формируем строку вручную, чтобы избежать использования snprintf
-            mins_secs[0] = ':';
-            mins_secs[1] = (time_setting_screen.current_minute / 10) + '0';
-            mins_secs[2] = (time_setting_screen.current_minute % 10) + '0';
-            mins_secs[3] = ':';
-            mins_secs[4] = (time_setting_screen.current_second / 10) + '0';
-            mins_secs[5] = (time_setting_screen.current_second % 10) + '0';
-            mins_secs[6] = '\0';
-            ssd1306_display_text(oled, y_pos, (const char*)hours_part, 2, false);
-            ssd1306_display_text(oled, y_pos, (const char*)mins_secs, 6, false);
-        } else {
-            ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
-        }
-    } else if (time_setting_screen.state == TIME_SETTING_MINUTES) {
-        // Минуты мигают
-        if (time_setting_screen.is_blinking) {
-            char hours_part[3];
-            char mins_secs[7] = ":__:__";
-            // Формируем строку вручную, чтобы избежать использования snprintf
-            hours_part[0] = (time_setting_screen.current_hour / 10) + '0';
-            hours_part[1] = (time_setting_screen.current_hour % 10) + '0';
-            hours_part[2] = '\0';
-            ssd1306_display_text(oled, y_pos, (const char*)hours_part, 2, false);
-            ssd1306_display_text(oled, y_pos, (const char*)mins_secs, 6, false);
-        } else {
-            ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
-        }
-    } else if (time_setting_screen.state == TIME_SETTING_SECONDS) {
-        // Секунды мигают
-        if (time_setting_screen.is_blinking) {
-            char hours_mins[7];
-            char secs_part[3] = "__";
-            // Формируем строку вручную, чтобы избежать использования snprintf
-            hours_mins[0] = (time_setting_screen.current_hour / 10) + '0';
-            hours_mins[1] = (time_setting_screen.current_hour % 10) + '0';
-            hours_mins[2] = ':';
-            hours_mins[3] = (time_setting_screen.current_minute / 10) + '0';
-            hours_mins[4] = (time_setting_screen.current_minute % 10) + '0';
-            hours_mins[5] = ':';
-            hours_mins[6] = '\0';
-            ssd1306_display_text(oled, y_pos, (const char*)hours_mins, 6, false);
-            ssd1306_display_text(oled, y_pos, (const char*)secs_part, 2, false);
-        } else {
-            ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
-        }
+    if (time_setting_screen.state == TIME_SETTING_HOURS && time_setting_screen.is_blinking) {
+        // Часы мигают: "  :MM:SS"
+        sprintf(display_buffer, "  :%02d:%02d",
+                time_setting_screen.current_minute,
+                time_setting_screen.current_second);
+    } else if (time_setting_screen.state == TIME_SETTING_MINUTES && time_setting_screen.is_blinking) {
+        // Минуты мигают: "HH:  :SS"
+        sprintf(display_buffer, "%02d:  :%02d",
+                time_setting_screen.current_hour,
+                time_setting_screen.current_second);
     } else {
-        // Обычное отображение
-        ssd1306_display_text(oled, y_pos, (const char*)time_buffer, 8, false);
+        // Обычное отображение: "HH:MM:SS"
+        sprintf(display_buffer, "%02d:%02d:%02d",
+                time_setting_screen.current_hour,
+                time_setting_screen.current_minute,
+                time_setting_screen.current_second);
     }
+
+    ssd1306_display_text(oled, y_pos, (const char*)display_buffer, 8, false);
 
     // Подсказки (нижняя строка)
     ssd1306_display_text(oled, 6, (const char*)"A:next B:+ C:exit", 15, false);
@@ -171,18 +139,18 @@ void screen_time_setting_handle_button(KharebeneyAgent* agent, char button) {
     }
 
     switch (button) {
-        case 'A':  // Переключение между полями или сохранение
-            if (time_setting_screen.state == TIME_SETTING_SECONDS) {
-                // Сохраняем время и выходим
-                if (set_system_time(time_setting_screen.current_hour,
-                                   time_setting_screen.current_minute,
-                                   time_setting_screen.current_second)) {
-                    screen_time_setting_exit(agent);
-                }
-            } else if (time_setting_screen.state >= TIME_SETTING_HOURS && time_setting_screen.state < TIME_SETTING_SECONDS) {
-                // Переходим к следующему полю
-                time_setting_screen.state = (time_setting_state_t)(time_setting_screen.state + 1);
+        case 'A':  // Переключение между полями
+            if (time_setting_screen.state == TIME_SETTING_NORMAL) {
+                // Переход в режим редактирования часов
+                time_setting_screen.state = TIME_SETTING_HOURS;
+            } else if (time_setting_screen.state == TIME_SETTING_HOURS) {
+                // Переход к минутам
+                time_setting_screen.state = TIME_SETTING_MINUTES;
+            } else if (time_setting_screen.state == TIME_SETTING_MINUTES) {
+                // Возврат к часам (цикл)
+                time_setting_screen.state = TIME_SETTING_HOURS;
             }
+            time_setting_screen.needs_redraw = true;
             break;
 
         case 'B':  // Увеличение значения
@@ -193,16 +161,29 @@ void screen_time_setting_handle_button(KharebeneyAgent* agent, char button) {
                 case TIME_SETTING_MINUTES:
                     time_setting_screen.current_minute = (time_setting_screen.current_minute + 1) % 60;
                     break;
-                case TIME_SETTING_SECONDS:
-                    time_setting_screen.current_second = (time_setting_screen.current_second + 1) % 60;
-                    break;
+                case TIME_SETTING_NORMAL:
+                    // В нормальном режиме ничего не делаем
+                    return;
                 default:
                     break;
             }
+            time_setting_screen.needs_redraw = true;
             break;
 
-        case 'C':  // Выход из режима настройки времени
-            screen_time_setting_exit(agent);
+        case 'C':  // Сохранение времени и выход или продолжение в нормальном режиме
+            if (time_setting_screen.state != TIME_SETTING_NORMAL) {
+                // Если мы в режиме редактирования, сохраняем время
+                if (set_system_time(time_setting_screen.current_hour,
+                                   time_setting_screen.current_minute,
+                                   time_setting_screen.current_second)) {
+                    // После сохранения возвращаемся в нормальный режим
+                    time_setting_screen.state = TIME_SETTING_NORMAL;
+                    time_setting_screen.needs_redraw = true;
+                }
+            } else {
+                // Если мы в нормальном режиме, выходим
+                screen_time_setting_exit(agent);
+            }
             break;
 
         default:
@@ -230,6 +211,7 @@ void screen_time_setting_enter(KharebeneyAgent* agent) {
     time_setting_screen.last_blink_time = now;
     time_setting_screen.enter_time = now;
     time_setting_screen.last_second_update = now;  // Установим время последнего обновления
+    time_setting_screen.needs_redraw = true;
 }
 
 void screen_time_setting_exit(KharebeneyAgent* agent) {
@@ -238,6 +220,7 @@ void screen_time_setting_exit(KharebeneyAgent* agent) {
     
     // Сбрасываем флаги отрисовки при выходе из режима
     // Это нужно для повторной отрисовки заголовка и подсказок при следующем входе
+    time_setting_screen.needs_redraw = true;
 }
 
 bool screen_time_setting_needs_redraw() {

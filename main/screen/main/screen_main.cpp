@@ -22,11 +22,6 @@ void draw_screen_main(SSD1306_t* oled) {
 
     // 3. Увеличенный шрифт 3x - "Hello World" в строках 5-7
      // ssd1306_display_text_x3(oled, 3, "12:23", 8, false);
-
-    // 4. Использование различных шрифтов с ssd1306_draw_string
- // Шрифт 6x6
-     ssd1306_draw_string(oled, 0, 0, "Hello World", (const uint8_t*)font8x8_basic, false);
-
      // Убираем вызов ssd1306_show_buffer(oled) из этой функции,
      // так как обновление буфера будет происходить в menu_draw
 }

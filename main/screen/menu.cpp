@@ -24,6 +24,9 @@
 #include "../lib/utlis.h"
 #include "menu.h"  // Добавляем заголовочный файл меню для доступа к функциям
 
+// Extern для функций экрана настройки времени
+extern bool screen_time_setting_needs_redraw();
+
 // ────────────────────────────────────────────────
 // Меню: верхний и нижний ряды пунктов
 // ────────────────────────────────────────────────
@@ -120,9 +123,12 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
     // Экран настройки времени
     if (state->mode == SCREEN_TIME_SETTING) {
         printf("Menu draw: TIME_SETTING mode, is_menu_show = %d\n", state->is_menu_show);
-        screen_time_setting_render(agent, oled);
         // Вызываем обновление для обеспечения синхронизации времени
         screen_time_setting_update(agent);
+        // Рисуем только если есть изменения
+        if (screen_time_setting_needs_redraw()) {
+            screen_time_setting_render(agent, oled);
+        }
         printf("DEBUG: Called screen_time_setting_update from menu_draw\n");
         return;
     }

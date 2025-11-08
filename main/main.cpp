@@ -13,7 +13,7 @@
 
 // Глобальная переменная для доступа к OLED дисплею из всех экранов
 SSD1306_t oled;
-static MenuState menuState;
+MenuState g_menu_state;
 
 void init_i2c() {
     i2cdev_init();
@@ -46,29 +46,28 @@ extern "C" void app_main(void) {
     agent = new KharebeneyAgent();
 
     menu_init(&oled);
-    menuState.selectedIndex = 0;
-    menuState.currentScreen = 'E';
-    menuState.mode = SCREEN_MAIN;
+    g_menu_state.selectedIndex = 0;
+    g_menu_state.currentScreen = 'E';
+    g_menu_state.mode = SCREEN_MAIN;
 
     int lastA = 1, lastB = 1, lastC = 1;
     int currentA, currentB, currentC;
 
-    static int update_counter = 0;
     while (1) {
         currentA = gpio_get_level((gpio_num_t)BTN_A_PIN);
         currentB = gpio_get_level((gpio_num_t)BTN_B_PIN);
         currentC = gpio_get_level((gpio_num_t)BTN_C_PIN);
 
         if (lastA == 1 && currentA == 0) {
-            menu_handle_input(&oled, &menuState, 0, 1, 1);
+            menu_handle_input(&oled, &g_menu_state, 0, 1, 1);
             vTaskDelay(pdMS_TO_TICKS(120));
         }
         if (lastB == 1 && currentB == 0) {
-            menu_handle_input(&oled, &menuState, 1, 0, 1);
+            menu_handle_input(&oled, &g_menu_state, 1, 0, 1);
             vTaskDelay(pdMS_TO_TICKS(120));
         }
         if (lastC == 1 && currentC == 0) {
-            menu_handle_input(&oled, &menuState, 1, 1, 0);
+            menu_handle_input(&oled, &g_menu_state, 1, 1, 0);
             vTaskDelay(pdMS_TO_TICKS(120));
         }
 
@@ -81,12 +80,7 @@ extern "C" void app_main(void) {
             agent->update();
         }
 
-        // Обновление активных экранов (например, экрана настройки времени)
-        // Вызываем каждые 100 мс вместо каждых 20 мс для уменьшения мерцания
-        if (++update_counter >= 5) { // 5 * 20мс = 10мс
-            menu_update_active_screen(&oled, &menuState);
-            update_counter = 0;
-        }
+        menu_update_active_screen(&oled, &g_menu_state);
 
         vTaskDelay(pdMS_TO_TICKS(20)); // Увеличиваем задержку с 5 до 20 мс
     }
