@@ -25,5 +25,5 @@ idf_component_register(
          "core/specialized_pools.cpp"
          "core/simple_logger.cpp"
     INCLUDE_DIRS "." "screen" "lib" "core"
-    REQUIRES i2cdev ssd1306 esp_timer
+    REQUIRES i2cdev ssd1306 esp_timer button
 )

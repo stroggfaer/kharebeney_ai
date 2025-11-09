@@ -10,6 +10,7 @@
 #include "menu.h"
 #include "esp_mac.h"
 #include "core/kharebeney_agent.h"
+#include "../components/esp-idf-lib/components/button/button.h"
 
 // Глобальная переменная для доступа к OLED дисплею из всех экранов
 SSD1306_t oled;
@@ -26,15 +27,94 @@ void init_oled() {
     ssd1306_clear_screen(&oled, false);
 }
 
+// Дескрипторы кнопок
+static button_t btn_a, btn_b, btn_c, btn_d;
+
+// Callback-функции для обработки событий кнопок
+static void button_a_callback(button_t *btn, button_state_t state) {
+    switch(state) {
+        case BUTTON_CLICKED:
+            menu_handle_input(&oled, &g_menu_state, 0, 1, 1);
+            break;
+        case BUTTON_PRESSED_LONG:
+            // Долгое нажатие кнопки A - возможно, сброс или другая функция
+            break;
+        default:
+            break;
+    }
+}
+
+static void button_b_callback(button_t *btn, button_state_t state) {
+    switch(state) {
+        case BUTTON_CLICKED:
+            menu_handle_input(&oled, &g_menu_state, 1, 0, 1);
+            break;
+        case BUTTON_PRESSED_LONG:
+            // Долгое нажатие кнопки B
+            break;
+        default:
+            break;
+    }
+}
+
+static void button_c_callback(button_t *btn, button_state_t state) {
+    switch(state) {
+        case BUTTON_CLICKED:
+            menu_handle_input(&oled, &g_menu_state, 1, 1, 0);
+            break;
+        case BUTTON_PRESSED_LONG:
+            // Долгое нажатие кнопки C
+            break;
+        default:
+            break;
+    }
+}
+
+static void button_d_callback(button_t *btn, button_state_t state) {
+    switch(state) {
+        case BUTTON_CLICKED:
+            // Кнопка D может использоваться для дополнительных функций
+            break;
+        case BUTTON_PRESSED_LONG:
+            // Долгое нажатие кнопки D
+            break;
+        default:
+            break;
+    }
+}
+
 void init_buttons() {
-    gpio_config_t io_conf = {
-        .pin_bit_mask = (1ULL << BTN_A_PIN) | (1ULL << BTN_B_PIN) | (1ULL << BTN_C_PIN),
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE
-    };
-    gpio_config(&io_conf);
+    // Инициализация кнопки A
+    btn_a.gpio = (gpio_num_t)BTN_A_PIN;
+    btn_a.pressed_level = 0; // Активный низкий уровень
+    btn_a.internal_pull = true;
+    btn_a.autorepeat = false;
+    btn_a.callback = button_a_callback;
+    button_init(&btn_a);
+
+    // Инициализация кнопки B
+    btn_b.gpio = (gpio_num_t)BTN_B_PIN;
+    btn_b.pressed_level = 0;
+    btn_b.internal_pull = true;
+    btn_b.autorepeat = false;
+    btn_b.callback = button_b_callback;
+    button_init(&btn_b);
+
+    // Инициализация кнопки C
+    btn_c.gpio = (gpio_num_t)BTN_C_PIN;
+    btn_c.pressed_level = 0;
+    btn_c.internal_pull = true;
+    btn_c.autorepeat = false;
+    btn_c.callback = button_c_callback;
+    button_init(&btn_c);
+
+    // Инициализация кнопки D
+    btn_d.gpio = (gpio_num_t)BTN_D_PIN;
+    btn_d.pressed_level = 0;
+    btn_d.internal_pull = true;
+    btn_d.autorepeat = false;
+    btn_d.callback = button_d_callback;
+    button_init(&btn_d);
 }
 
 extern "C" void app_main(void) {
@@ -50,31 +130,7 @@ extern "C" void app_main(void) {
     g_menu_state.currentScreen = 'E';
     g_menu_state.mode = SCREEN_MAIN;
 
-    int lastA = 1, lastB = 1, lastC = 1;
-    int currentA, currentB, currentC;
-
     while (1) {
-        currentA = gpio_get_level((gpio_num_t)BTN_A_PIN);
-        currentB = gpio_get_level((gpio_num_t)BTN_B_PIN);
-        currentC = gpio_get_level((gpio_num_t)BTN_C_PIN);
-
-        if (lastA == 1 && currentA == 0) {
-            menu_handle_input(&oled, &g_menu_state, 0, 1, 1);
-            vTaskDelay(pdMS_TO_TICKS(120));
-        }
-        if (lastB == 1 && currentB == 0) {
-            menu_handle_input(&oled, &g_menu_state, 1, 0, 1);
-            vTaskDelay(pdMS_TO_TICKS(120));
-        }
-        if (lastC == 1 && currentC == 0) {
-            menu_handle_input(&oled, &g_menu_state, 1, 1, 0);
-            vTaskDelay(pdMS_TO_TICKS(120));
-        }
-
-        lastA = currentA;
-        lastB = currentB;
-        lastC = currentC;
-
         // Обновление агента для синхронизации времени и состояний
         if (agent) {
             agent->update();

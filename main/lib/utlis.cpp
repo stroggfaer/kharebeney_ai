@@ -59,7 +59,7 @@ bool set_system_time(int hour, int minute, int second) {
         return false;
     }
 
-    struct tm timeinfo = {0};
+    struct tm timeinfo = {};
     time_t now = time(NULL);
 
     // Получаем текущую дату, но обновляем время

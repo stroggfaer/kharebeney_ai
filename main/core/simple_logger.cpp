@@ -12,6 +12,7 @@
 // Глобальная переменная для хранения текущего уровня логирования
 static log_level_t current_log_level = LOG_LEVEL_INFO;
 
+#ifndef ESP_PLATFORM
 // Массив строк с названиями уровней логирования
 static const char* log_level_names[] = {
     "DEBUG",
@@ -19,6 +20,7 @@ static const char* log_level_names[] = {
     "WARN",
     "ERROR"
 };
+#endif
 
 #ifdef ESP_PLATFORM
 // Соответствие уровней логирования ESP-IDF
@@ -68,21 +70,26 @@ void simple_log(log_level_t level, const char* format, ...) {
     va_list args;
     va_start(args, format);
     
+    // Создаем буфер для форматированной строки
+    char log_buffer[256];
+    int len = snprintf(log_buffer, sizeof(log_buffer), "[%s] ", time_buffer);
+    vsnprintf(log_buffer + len, sizeof(log_buffer) - len, format, args);
+    
     switch (level) {
         case LOG_LEVEL_DEBUG:
-            ESP_LOGD(LOGGER_TAG, "[%s] %s", time_buffer, format, args);
+            ESP_LOGD(LOGGER_TAG, "%s", log_buffer);
             break;
         case LOG_LEVEL_INFO:
-            ESP_LOGI(LOGGER_TAG, "[%s] %s", time_buffer, format, args);
+            ESP_LOGI(LOGGER_TAG, "%s", log_buffer);
             break;
         case LOG_LEVEL_WARN:
-            ESP_LOGW(LOGGER_TAG, "[%s] %s", time_buffer, format, args);
+            ESP_LOGW(LOGGER_TAG, "%s", log_buffer);
             break;
         case LOG_LEVEL_ERROR:
-            ESP_LOGE(LOGGER_TAG, "[%s] %s", time_buffer, format, args);
+            ESP_LOGE(LOGGER_TAG, "%s", log_buffer);
             break;
         default:
-            ESP_LOGI(LOGGER_TAG, "[%s] %s", time_buffer, format, args);
+            ESP_LOGI(LOGGER_TAG, "%s", log_buffer);
             break;
     }
     
