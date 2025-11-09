@@ -10,7 +10,7 @@
 #include "menu.h"
 #include "esp_mac.h"
 #include "core/kharebeney_agent.h"
-#include "../components/esp-idf-lib/components/button/button.h"
+#include "button.h"
 
 // Глобальная переменная для доступа к OLED дисплею из всех экранов
 SSD1306_t oled;
