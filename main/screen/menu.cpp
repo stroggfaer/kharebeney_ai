@@ -30,11 +30,11 @@ extern bool screen_time_setting_needs_redraw();
 // ────────────────────────────────────────────────
 // Меню: верхний и нижний ряды пунктов
 // ────────────────────────────────────────────────
-static const char* topMenu[] = {"E", "G", "M", "T"};
-static const char* bottomMenu[] = {"C", "Y", "D", "S"};
+static const char* topMenu[] = {"E","G","M"};
+static const char* bottomMenu[] = {"T","C","Y","D","S"};
 
-static const int topCount = 4;
-static const int bottomCount = 4;
+static const int topCount = 3;
+static const int bottomCount = 5;
 
 // ────────────────────────────────────────────────
 // Время и батарея (заглушки)
@@ -61,9 +61,9 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
     for (int i = 0; i < topCount; i++) {
         char tmp[8];
         if (state->mode == SCREEN_MAIN && state->selectedIndex == i)
-            snprintf(tmp, sizeof(tmp), "[%s] ", topMenu[i]);
+            snprintf(tmp, sizeof(tmp), "[%s]", topMenu[i]);
         else
-            snprintf(tmp, sizeof(tmp), " %s  ", topMenu[i]);
+            snprintf(tmp, sizeof(tmp), " %s ", topMenu[i]);
         strcat(topBuf, tmp);
     }
 
@@ -71,9 +71,9 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
     for (int i = 0; i < bottomCount; i++) {
         char tmp[8];
         if (state->mode == SCREEN_MAIN && state->selectedIndex == i + topCount)
-            snprintf(tmp, sizeof(tmp), "[%s] ", bottomMenu[i]);
+            snprintf(tmp, sizeof(tmp), "[%s]", bottomMenu[i]);
         else
-            snprintf(tmp, sizeof(tmp), " %s  ", bottomMenu[i]);
+            snprintf(tmp, sizeof(tmp), " %s ", bottomMenu[i]);
         strcat(bottomBuf, tmp);
     }
 
@@ -81,8 +81,13 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
     memset(oled->_page[0]._segs, 0, 128);
     memset(oled->_page[6]._segs, 0, 128);
 
-    ssd1306_display_text(oled, 0, topBuf, strlen(topBuf), false);
-    ssd1306_display_text(oled, 6, bottomBuf, strlen(bottomBuf), false);
+   ssd1306_display_text(oled, 0, topBuf, strlen(topBuf), false);
+   ssd1306_display_text(oled, 6, bottomBuf, strlen(bottomBuf), false);
+
+    // ssd1306_display_text_small(oled, 0, topBuf, strlen(topBuf), false);
+    // ssd1306_display_text_small(oled, 6, bottomBuf, strlen(bottomBuf), false);
+
+    
 }
 
 // ────────────────────────────────────────────────
@@ -173,7 +178,7 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
         snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
         // Очищаем только строку с временем и батареей
         memset(oled->_page[1]._segs, 0, 128);
-        ssd1306_display_text(oled, 1, status, strlen(status), false);
+        ssd1306_display_text_small(oled, 1, status, strlen(status), false);
 
         ssd1306_show_buffer(oled);
     }
@@ -191,7 +196,7 @@ void menu_update_status(SSD1306_t* oled) {
     snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
     // Очищаем только строку с временем и батареей
     memset(oled->_page[1]._segs, 0, 128);
-    ssd1306_display_text(oled, 1, status, strlen(status), false);
+    ssd1306_display_text_small(oled, 1, status, strlen(status), false);
     ssd1306_show_buffer(oled);
 }
 
