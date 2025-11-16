@@ -27,7 +27,7 @@ void menu_init(SSD1306_t* oled);
 void menu_draw(SSD1306_t* oled, const MenuState* state);
 #include "time_setting/screen_time_setting.h"
 
-void menu_update_status(SSD1306_t* oled);
+void menu_update_status(SSD1306_t* oled, const MenuState* state);
 void menu_update_active_screen(SSD1306_t* oled, MenuState* state);
 void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, int btnC);
 

@@ -67,12 +67,12 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
         strcat(topBuf, tmp);
     }
 
-    // Добавляем время и процент батареи в ту же строку
-    char timeBuf[16], battBuf[8], status[32];
-    get_time_string(timeBuf, sizeof(timeBuf));
-    snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
-    snprintf(status, sizeof(status), " %s %s", timeBuf, battBuf);
-    strcat(topBuf, status);
+    // // Добавляем время и процент батареи в ту же строку
+    // char timeBuf[16], battBuf[8], status[32];
+    // get_time_string(timeBuf, sizeof(timeBuf));
+    // snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
+    // snprintf(status, sizeof(status), " %s %s", timeBuf, battBuf);
+    // strcat(topBuf, status);
 
     // Нижний ряд меню (для совместимости, но не отображаем)
     for (int i = 0; i < bottomCount; i++) {
@@ -91,8 +91,8 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
     // ssd1306_display_text(oled, 0, topBuf, strlen(topBuf), false);
     // ssd1306_display_text(oled, 6, bottomBuf, strlen(bottomBuf), false);
 
-     ssd1306_display_text_small(oled, 0, topBuf, strlen(topBuf), false);
-    ssd1306_display_text_small(oled, 6, bottomBuf, strlen(bottomBuf), false);
+    ssd1306_display_text_small(oled, 0, 0, topBuf, strlen(topBuf), false, false);
+    ssd1306_display_text_small(oled, 6, 0, bottomBuf, strlen(bottomBuf), false, false);
 
     
 }
@@ -185,17 +185,20 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
 // ────────────────────────────────
 // 🔁 Обновление статуса (часы + батарея)
 // ────────────────────────────────────────────────
-void menu_update_status(SSD1306_t* oled) {
-    char timeBuf[16];
-    char battBuf[8];
-    get_time_string(timeBuf, sizeof(timeBuf));
-    snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
-    char status[32];
-    snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
-    // Очищаем только строку с временем и батареей
-    memset(oled->_page[1]._segs, 0, 128);
-    ssd1306_display_text_small(oled, 1, status, strlen(status), false);
-    ssd1306_show_buffer(oled);
+void menu_update_status(SSD1306_t* oled, const MenuState* state) {
+    // Показываем статус только если не в режиме настройки времени
+    if (state->mode != SCREEN_TIME_SETTING) {
+        char timeBuf[16];
+        char battBuf[8];
+        get_time_string(timeBuf, sizeof(timeBuf));
+        snprintf(battBuf, sizeof(battBuf), "%d%%", get_battery_percent());
+        char status[32];
+        snprintf(status, sizeof(status), "%s %s", timeBuf, battBuf);
+        // Очищаем область для статуса (page 0, начиная с seg 60)
+        memset(oled->_page[0]._segs + 60, 0, 128 - 60);
+        ssd1306_display_text_small(oled, 0, 60, status, strlen(status), false, true);
+        ssd1306_show_buffer(oled);
+    }
 }
 
 // ────────────────────────────────────────────────

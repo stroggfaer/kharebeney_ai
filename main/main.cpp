@@ -135,7 +135,8 @@ extern "C" void app_main(void) {
         if (agent) {
             agent->update();
         }
-
+       
+        menu_update_status(&oled, &g_menu_state);
         menu_update_active_screen(&oled, &g_menu_state);
 
         vTaskDelay(pdMS_TO_TICKS(20)); // Увеличиваем задержку с 5 до 20 мс

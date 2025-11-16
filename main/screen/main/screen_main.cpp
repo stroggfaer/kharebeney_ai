@@ -25,7 +25,7 @@ void draw_screen_main(SSD1306_t* oled) {
      // Убираем вызов ssd1306_show_buffer(oled) из этой функции,
      // так как обновление буфера будет происходить в menu_draw
     //  ssd1306_display_text_small(oled, 3, "Hello World", -1, false);
-     ssd1306_display_text_medium(oled, 3, "A", 1, false);
+
    
 }
 
