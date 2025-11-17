@@ -122,6 +122,7 @@ void menu_init(SSD1306_t* oled) {
        // Отрисовываем меню если разрешено
        if (initState.is_menu_show) {
            menu_draw(oled, &initState);
+           menu_update_status(oled, &initState);
        }
     #endif
 }
@@ -170,15 +171,13 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
         return;
     }
     // Главный экран
-    // Убираем полную очистку экрана, чтобы избежать мерцания
-    // ssd1306_clear_screen(oled, false);
     printf("Menu draw: MAIN mode, is_menu_show = %d\n", state->is_menu_show);
     if (state->is_menu_show) {
         draw_top_bottom_menu(oled, state);
     
         draw_screen_main(oled);
-     
-        ssd1306_show_buffer(oled);
+      
+        ssd1306_show_buffer(oled); 
     }
 }
 // ────────────────────────────────
