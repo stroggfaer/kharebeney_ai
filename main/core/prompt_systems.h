@@ -8,6 +8,14 @@
 #include "simple_systems.h"  // Для других структур из simple_systems
 #include "../config.h"
 
+// Типы промтов для системы приоритезации
+enum PromptType {
+    PROMPT_BEHAVIORAL = 0,     // Поведенческие промты (по умолчанию)
+    PROMPT_SYSTEM_ROLE = 1,    // Системные/ролевые промты
+    PROMPT_USER_INPUT = 2,     // Пользовательские команды
+    PROMPT_TEMPORARY = 3       // Временные промты
+};
+
 // Структура параметров промта
 typedef struct {
     float hunger_change;      // Изменение голода (-1.0 до 1.0)
@@ -27,11 +35,19 @@ typedef struct {
     std::string content;
     uint32_t expires;
     PromptParams parameters; // Параметры промта
+    PromptType type;        // Тип промта
 } TemporaryPrompt;
+
+// Структура постоянного промта
+typedef struct {
+    std::string content;
+    PromptParams parameters; // Параметры промта
+    PromptType type;        // Тип промта
+} PersistentPrompt;
 
 class PromptSystems {
 private:
-    std::unordered_map<std::string, std::string> prompts;
+    std::unordered_map<std::string, PersistentPrompt> persistent_prompts;
     std::unordered_map<std::string, TemporaryPrompt> temporary_prompts;
     uint32_t max_prompts;
     
@@ -45,15 +61,19 @@ public:
     ~PromptSystems() = default;
 
     // Основные методы управления промтами
-    void set_prompt(const char* prompt_type, const char* content, bool temporary = false, uint32_t duration = 3600);
+    void set_prompt(const char* prompt_type, const char* content, bool temporary = false, uint32_t duration = 3600, PromptType type = PROMPT_BEHAVIORAL);
     void unset_prompt(const char* prompt_type);
     std::string get_prompt(const char* prompt_type) const;
     bool has_prompt(const char* prompt_type) const;
+    
+    // Методы для обработки пользовательского ввода
+    void handle_user_input(const char* command);
     
     // Методы работы с параметрами промтов
     PromptParams parse_prompt_parameters(const char* content) const;
     void apply_prompt_parameters(const PromptParams& params);
     PromptParams get_active_prompt_params() const;
+    PromptParams combine_params_with_priority(const std::vector<std::pair<PromptParams, float>>& params_with_weights) const;
     
     // Методы для работы с временными промтами
     void cleanup_expired_prompts();
@@ -66,7 +86,7 @@ public:
     
     // Геттеры
     size_t get_total_prompts() const;
-    const std::unordered_map<std::string, std::string>& get_prompts() const { return prompts; }
+    const std::unordered_map<std::string, PersistentPrompt>& get_prompts() const { return persistent_prompts; }
     const std::unordered_map<std::string, TemporaryPrompt>& get_temporary_prompts() const { return temporary_prompts; }
 };
 

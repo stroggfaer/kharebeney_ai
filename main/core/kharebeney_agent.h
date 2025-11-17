@@ -41,7 +41,8 @@ public:
     ~KharebeneyAgent() = default;
 
     const char* update();
-    void set_prompt(const char* prompt_type, const char* content, bool temporary = false, uint32_t duration = 3600);
+    void set_prompt(const char* prompt_type, const char* content, bool temporary = false, uint32_t duration = 3600, PromptType type = PROMPT_BEHAVIORAL);
+    void handle_user_input(const char* command);
     void trigger_emotion(const char* emotion, float intensity);
     const char* get_emotional_description() const;
     std::vector<std::string> get_learning_insights() const;

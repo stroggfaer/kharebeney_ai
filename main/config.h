@@ -42,6 +42,6 @@
 #define MAX_STEPS_DEFAULT 20
 
 // --- Настройки диагностики ---
-#define DIAGNOSTIC 0  // 1 - включить режим диагностики, 0 - штатный режим
+#define DIAGNOSTIC 1  // 1 - включить режим диагностики, 0 - штатный режим
 
 #endif // CONFIG_H

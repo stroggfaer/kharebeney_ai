@@ -4,6 +4,7 @@
 #include <cstring>
 #include <sstream>
 #include <iostream>
+#include <cstdio>
 
 const char* PromptSystems::TAG = "PromptSystems";
 
@@ -26,8 +27,8 @@ PromptSystems::PromptSystems() : max_prompts(MAX_PROMPTS) {
     default_params.exploratory_mode = false;
     
     // Добавляем базовые промты с параметрическим подходом
-    set_prompt("personality", "smart,efficient,adaptive");
-    set_prompt("behavior", "microcontroller,optimize,preserve");
+    set_prompt("personality", "smart,efficient,adaptive", false, 3600, PROMPT_SYSTEM_ROLE);
+    set_prompt("behavior", "microcontroller,optimize,preserve", false, 3600, PROMPT_BEHAVIORAL);
     
     // Парсим параметры базовых промтов
     PromptParams personality_params = parse_prompt_parameters("smart,efficient,adaptive");
@@ -37,10 +38,10 @@ PromptSystems::PromptSystems() : max_prompts(MAX_PROMPTS) {
     apply_prompt_parameters(personality_params);
     apply_prompt_parameters(behavior_params);
     
-    printf("PromptSystems initialized\n");
+    // PromptSystems initialized
 }
 
-void PromptSystems::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration) {
+void PromptSystems::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration, PromptType type) {
     if (!prompt_type || !content) {
         return;
     }
@@ -49,32 +50,37 @@ void PromptSystems::set_prompt(const char* prompt_type, const char* content, boo
         TemporaryPrompt prompt;
         prompt.content = content;
         prompt.expires = (esp_timer_get_time() / 1000) + duration;
+        prompt.type = type; // Устанавливаем тип промта
         // Поле parameters инициализируется пустым значением по умолчанию
         
         temporary_prompts[prompt_type] = prompt;
         
-        printf("Temporary prompt set: %s\n", prompt_type);
+        // Temporary prompt set
     } else {
-        prompts[prompt_type] = content;
+        PersistentPrompt prompt;
+        prompt.content = content;
+        prompt.type = type; // Устанавливаем тип промта
+        
+        persistent_prompts[prompt_type] = prompt;
         
         // Ограничиваем количество постоянных промтов
-        if (prompts.size() > max_prompts) {
+        if (persistent_prompts.size() > max_prompts) {
             // Удаляем первый элемент (простая реализация)
-            auto it = prompts.begin();
-            if (it != prompts.end()) {
-                prompts.erase(it);
+            auto it = persistent_prompts.begin();
+            if (it != persistent_prompts.end()) {
+                persistent_prompts.erase(it);
             }
         }
         
-        printf("Persistent prompt set: %s\n", prompt_type);
+        // Persistent prompt set
     }
 }
 
 void PromptSystems::unset_prompt(const char* prompt_type) {
     if (prompt_type) {
-        prompts.erase(prompt_type);
+        persistent_prompts.erase(prompt_type);
         temporary_prompts.erase(prompt_type);
-        printf("Prompt removed: %s\n", prompt_type);
+        // Prompt removed
     }
 }
 
@@ -83,9 +89,9 @@ std::string PromptSystems::get_prompt(const char* prompt_type) const {
         return "";
     }
     
-    auto it = prompts.find(prompt_type);
-    if (it != prompts.end()) {
-        return it->second;
+    auto it = persistent_prompts.find(prompt_type);
+    if (it != persistent_prompts.end()) {
+        return it->second.content;
     }
     
     auto temp_it = temporary_prompts.find(prompt_type);
@@ -101,7 +107,7 @@ bool PromptSystems::has_prompt(const char* prompt_type) const {
         return false;
     }
     
-    return prompts.find(prompt_type) != prompts.end() || 
+    return persistent_prompts.find(prompt_type) != persistent_prompts.end() || 
            temporary_prompts.find(prompt_type) != temporary_prompts.end();
 }
 
@@ -227,6 +233,54 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
         params.action_priority[5] = 1.3f; // explore (для обучения)
     }
     
+    // Поддержка пользовательских команд из TODO списка
+    if (content_str.find("feed") != std::string::npos) {
+        params.action_priority[0] = 2.0f; // feed
+        params.hunger_change = -0.5f;     // Уменьшаем голод
+    }
+    
+    if (content_str.find("poop") != std::string::npos) {
+        params.action_priority[0] = 1.8f; // feed (для очистки)
+        params.happiness_change = 0.2f;   // Увеличиваем счастье
+        params.health_change = 0.1f;      // Увеличиваем здоровье
+    }
+    
+    if (content_str.find("clear") != std::string::npos) {
+        params.happiness_change = 0.3f;   // Увеличиваем счастье
+        params.health_change = 0.2f;      // Увеличиваем здоровье
+    }
+    
+    if (content_str.find("heal") != std::string::npos) {
+        params.action_priority[2] = 2.0f; // heal
+        params.health_change = 0.5f;      // Увеличиваем здоровье
+    }
+    
+    if (content_str.find("socialize") != std::string::npos) {
+        params.action_priority[4] = 2.0f; // socialize
+        params.social_change = 0.5f;      // Увеличиваем социальность
+    }
+    
+    if (content_str.find("explore") != std::string::npos) {
+        params.action_priority[5] = 2.0f; // explore
+        params.curiosity_change = 0.5f;   // Увеличиваем любопытство
+    }
+    
+    if (content_str.find("wait") != std::string::npos) {
+        params.action_priority[6] = 1.5f; // wait
+    }
+    
+    // Поддержка временных команд
+    if (content_str.find("day") != std::string::npos) {
+        params.action_priority[1] = 1.5f; // play
+        params.action_priority[5] = 1.5f; // explore
+        params.happiness_change = 0.2f;   // Увеличиваем счастье
+    }
+    
+    if (content_str.find("night") != std::string::npos) {
+        params.action_priority[3] = 1.8f; // rest
+        params.energy_change = 0.4f;      // Увеличиваем энергию
+    }
+    
     // Парсинг числовых параметров
     std::istringstream iss(content_str);
     std::string word;
@@ -265,34 +319,89 @@ void PromptSystems::apply_prompt_parameters(const PromptParams& params) {
 PromptParams PromptSystems::get_active_prompt_params() const {
     PromptParams active_params = default_params;
     
-    // Собираем параметры из всех постоянных промтов
-    for (const auto& pair : prompts) {
-        PromptParams parsed = parse_prompt_parameters(pair.second.c_str());
-        // Объединяем параметры (суммируем изменения)
-        active_params.hunger_change += parsed.hunger_change;
-        active_params.happiness_change += parsed.happiness_change;
-        active_params.health_change += parsed.health_change;
-        active_params.energy_change += parsed.energy_change;
-        active_params.social_change += parsed.social_change;
-        active_params.curiosity_change += parsed.curiosity_change;
-        
-        // Обновляем приоритеты действий (берем максимальное значение)
-        for (int i = 0; i < 7; i++) {
-            if (parsed.action_priority[i] > active_params.action_priority[i]) {
-                active_params.action_priority[i] = parsed.action_priority[i];
+    // Иерархия приоритетов: TEMPORARY > USER_INPUT > SYSTEM_ROLE > BEHAVIORAL
+    // Сначала применяем поведенческие промты (низший приоритет)
+    for (const auto& pair : persistent_prompts) {
+        if (pair.second.type == PROMPT_BEHAVIORAL) {
+            PromptParams parsed = parse_prompt_parameters(pair.second.content.c_str());
+            // Объединяем параметры (суммируем изменения)
+            active_params.hunger_change += parsed.hunger_change;
+            active_params.happiness_change += parsed.happiness_change;
+            active_params.health_change += parsed.health_change;
+            active_params.energy_change += parsed.energy_change;
+            active_params.social_change += parsed.social_change;
+            active_params.curiosity_change += parsed.curiosity_change;
+            
+            // Обновляем приоритеты действий (берем максимальное значение)
+            for (int i = 0; i < 7; i++) {
+                if (parsed.action_priority[i] > active_params.action_priority[i]) {
+                    active_params.action_priority[i] = parsed.action_priority[i];
+                }
             }
+            
+            // Устанавливаем флаги режимов
+            if (parsed.learning_mode) active_params.learning_mode = true;
+            if (parsed.social_mode) active_params.social_mode = true;
+            if (parsed.exploratory_mode) active_params.exploratory_mode = true;
         }
-        
-        // Устанавливаем флаги режимов
-        if (parsed.learning_mode) active_params.learning_mode = true;
-        if (parsed.social_mode) active_params.social_mode = true;
-        if (parsed.exploratory_mode) active_params.exploratory_mode = true;
     }
     
-    // Обрабатываем временные промты
+    // Затем применяем системные/ролевые промты
+    for (const auto& pair : persistent_prompts) {
+        if (pair.second.type == PROMPT_SYSTEM_ROLE) {
+            PromptParams parsed = parse_prompt_parameters(pair.second.content.c_str());
+            // Объединяем параметры (суммируем изменения)
+            active_params.hunger_change += parsed.hunger_change;
+            active_params.happiness_change += parsed.happiness_change;
+            active_params.health_change += parsed.health_change;
+            active_params.energy_change += parsed.energy_change;
+            active_params.social_change += parsed.social_change;
+            active_params.curiosity_change += parsed.curiosity_change;
+            
+            // Обновляем приоритеты действий (берем максимальное значение)
+            for (int i = 0; i < 7; i++) {
+                if (parsed.action_priority[i] > active_params.action_priority[i]) {
+                    active_params.action_priority[i] = parsed.action_priority[i];
+                }
+            }
+            
+            // Устанавливаем флаги режимов
+            if (parsed.learning_mode) active_params.learning_mode = true;
+            if (parsed.social_mode) active_params.social_mode = true;
+            if (parsed.exploratory_mode) active_params.exploratory_mode = true;
+        }
+    }
+    
+    // Затем применяем пользовательские команды
+    for (const auto& pair : persistent_prompts) {
+        if (pair.second.type == PROMPT_USER_INPUT) {
+            PromptParams parsed = parse_prompt_parameters(pair.second.content.c_str());
+            // Объединяем параметры (суммируем изменения)
+            active_params.hunger_change += parsed.hunger_change;
+            active_params.happiness_change += parsed.happiness_change;
+            active_params.health_change += parsed.health_change;
+            active_params.energy_change += parsed.energy_change;
+            active_params.social_change += parsed.social_change;
+            active_params.curiosity_change += parsed.curiosity_change;
+            
+            // Обновляем приоритеты действий (берем максимальное значение)
+            for (int i = 0; i < 7; i++) {
+                if (parsed.action_priority[i] > active_params.action_priority[i]) {
+                    active_params.action_priority[i] = parsed.action_priority[i];
+                }
+            }
+            
+            // Устанавливаем флаги режимов
+            if (parsed.learning_mode) active_params.learning_mode = true;
+            if (parsed.social_mode) active_params.social_mode = true;
+            if (parsed.exploratory_mode) active_params.exploratory_mode = true;
+        }
+    }
+    
+    // Обрабатываем временные промты (высший приоритет)
     uint32_t current_time = esp_timer_get_time() / 1000;
     for (const auto& pair : temporary_prompts) {
-        if (pair.second.expires > current_time) {  // Проверяем, не истек ли промт
+        if (pair.second.type == PROMPT_TEMPORARY && pair.second.expires > current_time) {  // Проверяем, не истек ли промт
             PromptParams parsed = parse_prompt_parameters(pair.second.content.c_str());
             // Объединяем параметры (суммируем изменения)
             active_params.hunger_change += parsed.hunger_change;
@@ -345,6 +454,52 @@ PromptParams PromptSystems::get_active_prompt_params() const {
     return active_params;
 }
 
+PromptParams PromptSystems::combine_params_with_priority(const std::vector<std::pair<PromptParams, float>>& params_with_weights) const {
+    PromptParams combined_params = default_params;
+    
+    // Объединяем параметры с учетом весов
+    for (const auto& param_weight_pair : params_with_weights) {
+        const PromptParams& params = param_weight_pair.first;
+        float weight = param_weight_pair.second;
+        
+        // Суммируем изменения состояний с учетом веса
+        combined_params.hunger_change += params.hunger_change * weight;
+        combined_params.happiness_change += params.happiness_change * weight;
+        combined_params.health_change += params.health_change * weight;
+        combined_params.energy_change += params.energy_change * weight;
+        combined_params.social_change += params.social_change * weight;
+        combined_params.curiosity_change += params.curiosity_change * weight;
+        
+        // Обновляем приоритеты действий (берем максимальное значение с учетом веса)
+        for (int i = 0; i < 7; i++) {
+            float weighted_priority = params.action_priority[i] * weight;
+            if (weighted_priority > combined_params.action_priority[i]) {
+                combined_params.action_priority[i] = weighted_priority;
+            }
+        }
+        
+        // Устанавливаем флаги режимов (если хотя бы один параметр имеет флаг)
+        if (params.learning_mode) combined_params.learning_mode = true;
+        if (params.social_mode) combined_params.social_mode = true;
+        if (params.exploratory_mode) combined_params.exploratory_mode = true;
+    }
+    
+    // Ограничиваем значения параметров в допустимом диапазоне
+    combined_params.hunger_change = std::max(-1.0f, std::min(1.0f, combined_params.hunger_change));
+    combined_params.happiness_change = std::max(-1.0f, std::min(1.0f, combined_params.happiness_change));
+    combined_params.health_change = std::max(-1.0f, std::min(1.0f, combined_params.health_change));
+    combined_params.energy_change = std::max(-1.0f, std::min(1.0f, combined_params.energy_change));
+    combined_params.social_change = std::max(-1.0f, std::min(1.0f, combined_params.social_change));
+    combined_params.curiosity_change = std::max(-1.0f, std::min(1.0f, combined_params.curiosity_change));
+    
+    // Ограничиваем приоритеты действий в допустимом диапазоне
+    for (int i = 0; i < 7; i++) {
+        combined_params.action_priority[i] = std::max(0.0f, std::min(2.0f, combined_params.action_priority[i]));
+    }
+    
+    return combined_params;
+}
+
 void PromptSystems::cleanup_expired_prompts() {
     uint32_t current_time = esp_timer_get_time() / 1000;
     std::vector<std::string> expired;
@@ -384,8 +539,8 @@ std::string PromptSystems::generate_combined_prompt(const float* states, const c
     mutable_this->cleanup_expired_prompts();
     
     // Базовые промты
-    for (const auto& pair : prompts) {
-        result += pair.second + " ";
+    for (const auto& pair : persistent_prompts) {
+        result += pair.second.content + " ";
     }
     
     // Временные промты
@@ -404,5 +559,32 @@ void PromptSystems::optimize_prompts() {
 }
 
 size_t PromptSystems::get_total_prompts() const {
-    return prompts.size() + temporary_prompts.size();
+    return persistent_prompts.size() + temporary_prompts.size();
+}
+
+void PromptSystems::handle_user_input(const char* command) {
+    if (!command) return;
+    
+    std::string cmd = command;
+    
+    // Обработка составных команд
+    if (cmd == "poop,clear") {
+        // Устанавливаем промт для очистки
+        set_prompt("user_command", "poop clear", true, 3600, PROMPT_USER_INPUT);
+    } else if (cmd == "feed") {
+        // Устанавливаем промт для кормления
+        set_prompt("user_command", "feed", true, 3600, PROMPT_USER_INPUT);
+    } else if (cmd == "poop") {
+        // Устанавливаем промт для похода в туалет
+        set_prompt("user_command", "poop", true, 3600, PROMPT_USER_INPUT);
+    } else if (cmd == "day") {
+        // Устанавливаем промт для дневного режима
+        set_prompt("user_command", "day", true, 3600, PROMPT_USER_INPUT);
+    } else if (cmd == "night") {
+        // Устанавливаем промт для ночного режима
+        set_prompt("user_command", "night", true, 3600, PROMPT_USER_INPUT);
+    } else {
+        // Для других команд устанавливаем как есть
+        set_prompt("user_command", command, true, 3600, PROMPT_USER_INPUT);
+    }
 }

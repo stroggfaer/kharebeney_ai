@@ -71,7 +71,7 @@ const char* KharebeneyAgent::decide_enhanced() {
     const Emotion* emotional_state = emotion_system.get_current_emotion();
     std::vector<std::string> learning_recommendations = learning_system.get_recommendations();
 
-    // Получаем параметры активных промтов
+    // Получаем параметры активных промтов с учетом приоритетов типов
     PromptParams prompt_params = prompt_system.get_active_prompt_params();
 
     // Получаем веса действий
@@ -206,9 +206,14 @@ float KharebeneyAgent::calculate_memory_importance(const char* action, const Int
     return std::min(importance, 1.0f);
 }
 
-void KharebeneyAgent::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration) {
-    prompt_system.set_prompt(prompt_type, content, temporary, duration);
+void KharebeneyAgent::set_prompt(const char* prompt_type, const char* content, bool temporary, uint32_t duration, PromptType type) {
+    prompt_system.set_prompt(prompt_type, content, temporary, duration, type);
     LOG_INFO("Prompt set: type=%s, content=%s", prompt_type, content);
+}
+
+void KharebeneyAgent::handle_user_input(const char* command) {
+    prompt_system.handle_user_input(command);
+    LOG_INFO("User input handled: command=%s", command);
 }
 
 void KharebeneyAgent::trigger_emotion(const char* emotion, float intensity) {

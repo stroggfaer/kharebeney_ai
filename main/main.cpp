@@ -132,7 +132,7 @@ extern "C" void app_main(void) {
 
     while (1) {
         // Обновление агента для синхронизации времени и состояний
-        if (agent) {
+        if (DIAGNOSTIC == 0 && agent) {
             agent->update();
         }
        
