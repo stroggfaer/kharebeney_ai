@@ -1,17 +1,37 @@
 #include "utlis.h"
+#include "ssd1306.h"
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
 
 // Функция для центрирования и отображения спрайта на экране
-void display_centered_sprite(SSD1306_t* oled, const uint8_t* sprite_data, int sprite_width, int sprite_height) {
-    if (!oled || !sprite_data) return;
+void display_centered_sprite(SSD1306_t* oled, const uint8_t* sprite_matrix, int sprite_width, int sprite_height, int pixel_size) {
+    if (!oled || !sprite_matrix) return;
 
-    int screen_width = 128;  // ширина экрана SSD1306
-    int screen_height = 64;  // высота экрана SSD1306
-    int x = (screen_width - sprite_width) / 2;   // центрирование по X
-    int y = (screen_height - sprite_height) / 2; // центрирование по Y
-    ssd1306_bitmaps(oled, x, y, (uint8_t*)sprite_data, sprite_width, sprite_height, false);
+    int screen_width = 128;
+    int screen_height = 64;
+    int total_width = sprite_width * pixel_size;
+    int total_height = sprite_height * pixel_size;
+    int start_x = (screen_width - total_width) / 2;
+    int start_y = (screen_height - total_height) / 2;
+
+    for (int y = 0; y < sprite_height; y++) {
+        for (int x = 0; x < sprite_width; x++) {
+            if (sprite_matrix[y * sprite_width + x] == 1) {
+                for (int py = 0; py < pixel_size; py++) {
+                    for (int px = 0; px < pixel_size; px++) {
+                        int target_x = start_x + (x * pixel_size) + px;
+                        int target_y = start_y + (y * pixel_size) + py;
+                        if (target_x >= 0 && target_x < screen_width && target_y >= 0 && target_y < screen_height) {
+                            int page = target_y / 8;
+                            int bit = target_y % 8;
+                            oled->_page[page]._segs[target_x] |= (1 << bit);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Функция для центрирования и отображения текста на экране

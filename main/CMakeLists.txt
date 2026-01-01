@@ -12,6 +12,7 @@ idf_component_register(
          "screen/settings/screen_settings.cpp"
          "screen/time_setting/screen_time_setting.cpp"
          "screen/test/screen_test.cpp"
+         "characters/pico/render_pico.cpp"
          "lib/utlis.cpp"
          "core/embedding.cpp"
          "core/simple_systems.cpp"
