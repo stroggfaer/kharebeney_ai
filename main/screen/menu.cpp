@@ -5,6 +5,7 @@
 #include <time.h>
 #include "ssd1306.h"
 #include "../characters/test.h"
+#include "../characters/pico/render_pico.h"
 #include "../fonts/icons.h"
 
 // Подключаем заголовочные файлы экранов
@@ -117,7 +118,7 @@ void menu_init(SSD1306_t* oled) {
        };
        
        // Логирование состояния флага при инициализации
-       printf("Menu init: is_menu_show = %d\n", initState.is_menu_show);
+       // printf("Menu init: is_menu_show = %d\n", initState.is_menu_show);
        
        // Отрисовываем меню если разрешено
        if (initState.is_menu_show) {
@@ -135,21 +136,21 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
 
     // Экран настройки времени
     if (state->mode == SCREEN_TIME_SETTING) {
-        printf("Menu draw: TIME_SETTING mode, is_menu_show = %d\n", state->is_menu_show);
+        // printf("Menu draw: TIME_SETTING mode, is_menu_show = %d\n", state->is_menu_show);
         // Вызываем обновление для обеспечения синхронизации времени
         screen_time_setting_update(agent);
         // Рисуем только если есть изменения
         if (screen_time_setting_needs_redraw()) {
             screen_time_setting_render(agent, oled);
         }
-        printf("DEBUG: Called screen_time_setting_update from menu_draw\n");
-        return;
+        // printf("DEBUG: Called screen_time_setting_update from menu_draw\n");
+        return; 
     }
     
 
     // Подменю (экраны)
     if (state->mode == SCREEN_SUBMENU) {
-        printf("Menu draw: SUBMENU mode, is_menu_show = %d\n", state->is_menu_show);
+        // printf("Menu draw: SUBMENU mode, is_menu_show = %d\n", state->is_menu_show);
         // Теперь рисуем содержимое выбранного экрана
         switch (state->currentScreen) {
             case 'E': draw_screen_food(oled); break;
@@ -171,7 +172,7 @@ void menu_draw(SSD1306_t* oled, const MenuState* state) {
         return;
     }
     // Главный экран
-    printf("Menu draw: MAIN mode, is_menu_show = %d\n", state->is_menu_show);
+    // printf("Menu draw: MAIN mode, is_menu_show = %d\n", state->is_menu_show);
     if (state->is_menu_show) {
         draw_top_bottom_menu(oled, state);
     
@@ -212,6 +213,26 @@ void menu_update_active_screen(SSD1306_t* oled, MenuState* state) {
         if (screen_time_setting_needs_redraw()) {
             screen_time_setting_render(agent, oled);
         }
+        return;
+    }
+
+    // Обновление главного экрана — нужно перерисовывать каждый тик,
+    // чтобы анимация (Pico) могла продвигаться
+    if (state->mode == SCREEN_MAIN) {
+        // Рисуем верхнее/нижнее меню только если изменилось состояние меню/выделение,
+        // чтобы избежать лишнего перерисовывания и моргания
+        static int prev_selected = -1;
+        static bool prev_menu_show = false;
+        if (state->is_menu_show != prev_menu_show || state->selectedIndex != prev_selected) {
+            draw_top_bottom_menu(oled, state);
+            prev_selected = state->selectedIndex;
+            prev_menu_show = state->is_menu_show;
+        }
+
+        // Отдельно от меню перерисовываем центр (Pico) — центр очищается/рисуется только для предыдущей области
+        draw_screen_main(oled);
+        ssd1306_show_buffer(oled);
+        return;
     }
 }
 
@@ -224,7 +245,7 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
     } else {
         // Обработка экрана настройки времени
         if (state->mode == SCREEN_TIME_SETTING) {
-            printf("Menu handle input: TIME_SETTING mode, is_menu_show before = %d\n", state->is_menu_show);
+            // printf("Menu handle input: TIME_SETTING mode, is_menu_show before = %d\n", state->is_menu_show);
             if (btnA == 0) screen_time_setting_handle_button(agent, 'A');
             if (btnB == 0) screen_time_setting_handle_button(agent, 'B');
             if (btnC == 0) screen_time_setting_handle_button(agent, 'C');
@@ -233,12 +254,12 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
             if (!screen_time_setting_is_active(agent)) {
                 state->mode = SCREEN_MAIN;
                 state->is_menu_show = true;
-                printf("Menu handle input: Exiting TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
+                // printf("Menu handle input: Exiting TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
                 menu_draw(oled, state);
                 return;
             } else {
                 state->is_menu_show = false;
-                printf("Menu handle input: In TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
+                // printf("Menu handle input: In TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
                 menu_draw(oled, state);
                 return;
             }
@@ -246,7 +267,7 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
 
         if (btnA == 0 && state->mode == SCREEN_MAIN) {
             // Переключение пунктов меню
-            printf("Menu handle input: A button, MAIN mode, is_menu_show = %d\n", state->is_menu_show);
+            // printf("Menu handle input: A button, MAIN mode, is_menu_show = %d\n", state->is_menu_show);
             state->selectedIndex = (state->selectedIndex + 1) % (topCount + bottomCount);
             state->is_menu_show = true;
             menu_draw(oled, state);
@@ -254,7 +275,11 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
 
         if (btnB == 0 && state->mode == SCREEN_MAIN) {
             // Переход в подменю
-            printf("Menu handle input: B button, MAIN mode, is_menu_show = %d\n", state->is_menu_show);
+            // printf("Menu handle input: B button, MAIN mode, is_menu_show = %d\n", state->is_menu_show);
+            // Очищаем анимацию Pico при переходе в подменю
+            pico_clear(oled);
+            pico_reset();
+
             if (state->selectedIndex < topCount)
                 state->currentScreen = topMenu[state->selectedIndex][0];
             else
@@ -266,7 +291,7 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
 
         if (btnC == 0 && state->mode == SCREEN_SUBMENU) {
             // Возврат в главное меню
-            printf("Menu handle input: C button, SUBMENU mode, is_menu_show = %d\n", state->is_menu_show);
+            // printf("Menu handle input: C button, SUBMENU mode, is_menu_show = %d\n", state->is_menu_show);
             state->mode = SCREEN_MAIN;
             state->is_menu_show = true;
             menu_draw(oled, state);
@@ -275,7 +300,11 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
 
         // Вход в режим настройки времени (нажатие C на главном экране)
         if (btnC == 0 && state->mode == SCREEN_MAIN) {
-            printf("Menu handle input: C button, MAIN mode -> TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
+            // printf("Menu handle input: C button, MAIN mode -> TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);
+            // Очищаем анимацию Pico при входе в режим настройки времени
+            pico_clear(oled);
+            pico_reset();
+
             state->mode = SCREEN_TIME_SETTING;
             state->is_menu_show = false;
             screen_time_setting_enter(agent);
@@ -285,12 +314,12 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
         
         // Обработка нажатия C в режиме TIME_SETTING для выхода
         if (btnC == 0 && state->mode == SCREEN_TIME_SETTING) {
-            printf("Menu handle input: C button, TIME_SETTING mode -> MAIN, is_menu_show = %d\n", state->is_menu_show);
+            // printf("Menu handle input: C button, TIME_SETTING mode -> MAIN, is_menu_show = %d\n", state->is_menu_show);
             state->mode = SCREEN_MAIN;
             state->is_menu_show = true;
             screen_time_setting_exit(agent);
             menu_draw(oled, state);
-            return;
+            return; 
         }
     }
 

@@ -105,3 +105,55 @@ void format_time_string(int hour, int minute, int second, char* buffer) {
 
     snprintf(buffer, 9, "%02d:%02d:%02d", hour, minute, second);
 }
+
+// Отобразить спрайт в указанной позиции (start_x, start_y) с масштабированием в pixel_size
+void display_sprite(SSD1306_t* oled, const uint8_t* sprite_matrix, int sprite_width, int sprite_height, int pixel_size, int start_x, int start_y) {
+    if (!oled || !sprite_matrix) return;
+
+    int screen_width = 128;
+    int screen_height = 64;
+
+    for (int y = 0; y < sprite_height; y++) {
+        for (int x = 0; x < sprite_width; x++) {
+            if (sprite_matrix[y * sprite_width + x] == 1) {
+                for (int py = 0; py < pixel_size; py++) {
+                    for (int px = 0; px < pixel_size; px++) {
+                        int target_x = start_x + (x * pixel_size) + px;
+                        int target_y = start_y + (y * pixel_size) + py;
+                        if (target_x >= 0 && target_x < screen_width && target_y >= 0 && target_y < screen_height) {
+                            int page = target_y / 8;
+                            int bit = target_y % 8;
+                            oled->_page[page]._segs[target_x] |= (1 << bit);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Очистить прямоугольную область, занимаемую спрайтом (используется при переходе между экранами)
+void clear_sprite_region(SSD1306_t* oled, int start_x, int start_y, int pixel_size, int sprite_width, int sprite_height) {
+    if (!oled) return;
+
+    int total_width = sprite_width * pixel_size;
+    int total_height = sprite_height * pixel_size;
+    int screen_width = 128;
+    int screen_height = 64;
+
+    int x0 = start_x < 0 ? 0 : start_x;
+    int x1 = start_x + total_width - 1;
+    if (x1 >= screen_width) x1 = screen_width - 1;
+    int y0 = start_y < 0 ? 0 : start_y;
+    int y1 = start_y + total_height - 1;
+    if (y1 >= screen_height) y1 = screen_height - 1;
+
+    int page0 = y0 / 8;
+    int page1 = y1 / 8;
+
+    for (int page = page0; page <= page1; page++) {
+        for (int x = x0; x <= x1; x++) {
+            oled->_page[page]._segs[x] = 0;
+        }
+    }
+}

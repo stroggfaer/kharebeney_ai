@@ -21,7 +21,7 @@ BalanceManager::BalanceManager() :
 
     last_update_time = esp_timer_get_time() / 1000;
 
-    printf("BalanceManager initialized\n");
+    // printf("BalanceManager initialized\n");
 }
 
 void BalanceManager::update() {
@@ -137,7 +137,7 @@ void BalanceManager::record_action(const char* action, bool success) {
     }
     
     // Логируем результат действия для отладки
-    printf("Action recorded: %s, success: %s\n", action, success ? "true" : "false");
+   // printf("Action recorded: %s, success: %s\n", action, success ? "true" : "false");
 }
 
 size_t BalanceManager::serialize(uint8_t* buffer, size_t buffer_size) const {

@@ -45,7 +45,7 @@ InternalState::InternalState() {
     last_update_time = esp_timer_get_time() / 1000;
     update_interval = STATE_UPDATE_INTERVAL_MS;
 
-    printf("InternalState initialized\n");
+    // printf("InternalState initialized\n");
 }
 
 void InternalState::update() {
@@ -105,8 +105,8 @@ bool InternalState::perform_action(const char* action) {
 
         // Проверяем, достаточно ли энергии для действия
         if (states.energy < energy_cost && energy_cost > 0) {
-            printf("Action %s failed: insufficient energy. Required: %.2f, Available: %.2f\n",
-                    action, energy_cost, states.energy);
+            // printf("Action %s failed: insufficient energy. Required: %.2f, Available: %.2f\n",
+            //         action, energy_cost, states.energy);
             // Логируем отказ выполнения действия из-за нехватки энергии
             return false; // Возвращаем false при неудаче
         }
@@ -125,7 +125,7 @@ bool InternalState::perform_action(const char* action) {
         states.curiosity = std::min(1.0f, states.curiosity + effect.curiosity);
 
         normalize_states();
-        printf("Action performed: %s, energy cost: %.2f\n", action, energy_cost);
+        // printf("Action performed: %s, energy cost: %.2f\n", action, energy_cost);
         return true; // Возвращаем true при успехе
     }
     return false; // Возвращаем false если действие не найдено
@@ -135,9 +135,9 @@ void InternalState::set_states(const InternalStates* new_states) {
     if (new_states) {
         memcpy(&states, new_states, sizeof(InternalStates));
         normalize_states();
-        printf("States set\n");
+        // printf("States set\n");
     }
-}
+} 
 
 uint32_t InternalState::get_critical_states() const {
     uint32_t critical = 0;

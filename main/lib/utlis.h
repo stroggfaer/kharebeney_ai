@@ -12,6 +12,12 @@ void display_centered_text(SSD1306_t* oled, const char* text);
 
 void clear_screen_center(SSD1306_t* oled);
 
+// Отобразить спрайт в произвольной позиции
+void display_sprite(SSD1306_t* oled, const uint8_t* sprite_matrix, int sprite_width, int sprite_height, int pixel_size, int start_x, int start_y);
+
+// Очистить область, которая занимает спрайт (с учётом масштабирования)
+void clear_sprite_region(SSD1306_t* oled, int start_x, int start_y, int pixel_size, int sprite_width, int sprite_height);
+
 // Вспомогательные функции для работы со временем
 
 /**

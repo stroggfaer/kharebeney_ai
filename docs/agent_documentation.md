@@ -161,3 +161,7 @@ main/
 - Ограниченная история действий и воспоминаний
 - Простые алгоритмы для микроконтроллера
 - Эффективные операции с векторами для ESP32
+
+---
+
+See `docs/character_animation_template.md` for the animation template and example files (added 2026-01-03).

@@ -1,3 +1,6 @@
+---
+trigger: always_on
+---
 # 🚀 Правило **Kharebeney ESP AI**
 
 ## ⚙️ Аппаратные требования
