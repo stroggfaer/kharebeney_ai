@@ -21,10 +21,10 @@ static int pico_left_bound = 2;
 static int pico_right_bound = 126; // will be recalculated in init
 
 void pico_init() {
-    pico_total_w = EMOJI_NEUTRAL_WIDTH * PICO_PIXEL_SIZE;
-    pico_total_h = EMOJI_NEUTRAL_HEIGHT * PICO_PIXEL_SIZE;
+    pico_total_w = EMOJI_MRX_WIDTH * PICO_PIXEL_SIZE;
+    pico_total_h = EMOJI_MRX_HEIGHT * PICO_PIXEL_SIZE;
     pico_x = (128 - pico_total_w) / 2; // центр
-    pico_y = (64 - pico_total_h) / 2;
+    pico_y = (64 - pico_total_h) / 3;
     pico_prev_x = pico_x;
     pico_prev_y = pico_y;
     pico_dir = 1;
@@ -43,29 +43,35 @@ void pico_reset() {
 
 void pico_clear(SSD1306_t* oled) {
     if (!oled) return;
+    // Use shared emoji dims
     if (!pico_initialized) {
         // Если не инициализирован, всё равно очищаем центр (на случай, если sprite был в центре)
-        int cx = (128 - EMOJI_NEUTRAL_WIDTH * PICO_PIXEL_SIZE) / 2;
-        int cy = (64 - EMOJI_NEUTRAL_HEIGHT * PICO_PIXEL_SIZE) / 2;
-        clear_sprite_region(oled, cx, cy, PICO_PIXEL_SIZE, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT);
+        int cx = (128 - EMOJI_MRX_WIDTH * PICO_PIXEL_SIZE) / 2;
+        int cy = (64 - EMOJI_MRX_HEIGHT * PICO_PIXEL_SIZE) / 2;
+        clear_sprite_region(oled, cx, cy, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
         return;
     }
     // Очищаем как предыдущую позицию, так и текущую (на всякий случай)
     if (pico_prev_x >= 0)
-        clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT);
-    clear_sprite_region(oled, pico_x, pico_y, PICO_PIXEL_SIZE, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT);
+        clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
+    clear_sprite_region(oled, pico_x, pico_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
 }
 
 void render_pico(SSD1306_t* oled) {
     // Если агент отсутствует используем старое поведение: центрированный спрайт
     if (!agent) {
-        display_centered_sprite(oled, (const uint8_t*)emoji_neutral, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT, 4);
+        display_centered_sprite(oled, (const uint8_t*)emoji_neutral, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT, 3);
         return;
     }
 
     if (!pico_initialized) pico_init();
     // Лог — только ключевой вызов для персонажа
     printf("RENDER_PICO: called agent=%p x=%d dir=%d\n", (void*)agent, pico_x, pico_dir);
+
+    // Choose sprite based on agent emotion (centralized mapping in emotions_mrx.h)
+    const Emotion* em = agent->get_emotional_state();
+    const char* ename = em ? em->name.c_str() : nullptr;
+    const uint8_t* bmp = get_emotion_bitmap(ename);
 
     // Сохраняем предыдущую позицию и очищаем её аккуратно
     pico_prev_x = pico_x;
@@ -87,9 +93,21 @@ void render_pico(SSD1306_t* oled) {
         // Легкий отладочный вывод — только изменения позиции
         printf("PICO: tick=%d prev=%d cur=%d dir=%d\n", pico_tick, pico_prev_x, pico_x, pico_dir);
         // Очищаем область предыдущей позиции
-        clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT);
+        clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
     }
 
-    // Отрисовка спрайта в текущей позиции
-    display_sprite(oled, (const uint8_t*)emoji_neutral, EMOJI_NEUTRAL_WIDTH, EMOJI_NEUTRAL_HEIGHT, PICO_PIXEL_SIZE, pico_x, pico_y);
+    // Отрисовка спрайта в текущей позиции — bitmap selected by emotion mapping
+    display_sprite(oled, bmp, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT, PICO_PIXEL_SIZE, pico_x, pico_y);
+}
+
+// --- Convenience wrapper used by main screen renderer ---
+void draw_character_on_main_screen(SSD1306_t* oled) {
+    // For now just forward to render_pico
+    render_pico(oled);
+}
+
+// --- Link the character module to the agent's emotion system (simple assignment) ---
+void character_link_to_emotion_system(KharebeneyAgent* a) {
+    // The global `agent` pointer is declared as extern; allow explicit linking
+    agent = a;
 }

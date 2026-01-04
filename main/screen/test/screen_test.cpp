@@ -32,6 +32,8 @@ void draw_screen_test(SSD1306_t* oled) {
         // Также запускаем многоуровневое тестирование
         AgentTest::runMultiLevelTest(agent);
 
+        // Smoke test removed — caused build error when included inside function
+
         // Отображаем базовую информацию в консоли
         const InternalStates* states = agent->get_internal_states();
         if (states) {
