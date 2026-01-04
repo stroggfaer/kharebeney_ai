@@ -48,11 +48,11 @@ void display_centered_text(SSD1306_t* oled, const char* text) {
 
 // Очистка экран центр
 void clear_screen_center(SSD1306_t* oled) {
-    // очищаем всё, кроме верхнего и нижнего меню
-    for (int page = 2; page <= 5; page++) {
+    // очищаем всё, кроме верхнего и нижнего меню (верх: page 0, низ: page 6)
+    for (int page = 1; page <= 5; page++) {
         memset(oled->_page[page]._segs, 0, 128);
     }
-}
+} 
 
 // Вспомогательные функции для работы со временем
 

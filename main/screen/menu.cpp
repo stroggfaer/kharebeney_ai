@@ -298,6 +298,17 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
             return;
         }
 
+        if (state->mode == SCREEN_SUBMENU && state->currentScreen == 'C') {
+            if (btnA == 0) {
+                handle_screen_status_input('A');
+                menu_draw(oled, state);
+            }
+            if (btnB == 0) {
+                handle_screen_status_input('B');
+                menu_draw(oled, state);
+            }
+        }
+
         // Вход в режим настройки времени (нажатие C на главном экране)
         if (btnC == 0 && state->mode == SCREEN_MAIN) {
             // printf("Menu handle input: C button, MAIN mode -> TIME_SETTING, is_menu_show = %d\n", state->is_menu_show);

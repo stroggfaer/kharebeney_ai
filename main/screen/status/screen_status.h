@@ -4,5 +4,6 @@
 #include "ssd1306.h"
 
 void draw_screen_status(SSD1306_t* oled);
+void handle_screen_status_input(char button);
 
 #endif

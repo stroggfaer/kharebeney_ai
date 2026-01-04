@@ -129,6 +129,8 @@ main/
 │   ├── medicine/               # Экран лечения
 │   ├── toilet/                 # Экран туалета
 │   ├── status/                 # Экран статуса
+│   │   ├── screen_status.h
+│   │   └── screen_status.cpp
 │   ├── study/                  # Экран обучения
 │   ├── discipline/             # Экран дисциплины
 │   ├── settings/               # Экран настроек
