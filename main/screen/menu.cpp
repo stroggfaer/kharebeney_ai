@@ -286,7 +286,11 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
                 state->currentScreen = bottomMenu[state->selectedIndex - topCount][0];
             state->mode = SCREEN_SUBMENU;
             state->is_menu_show = true;
+            // Initialize specific submenu state only once on entry
+            if (state->currentScreen == 'C') screen_status_init();
             menu_draw(oled, state);
+            // Consume the button that caused submenu entry so it doesn't immediately act as scroll
+            return;
         }
 
         if (btnC == 0 && state->mode == SCREEN_SUBMENU) {

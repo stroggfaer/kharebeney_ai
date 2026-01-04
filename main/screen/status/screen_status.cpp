@@ -74,3 +74,8 @@ void handle_screen_status_input(char button) {
         }
     }
 }
+
+void screen_status_init() {
+    // Reset scroll to top when entering the screen
+    scroll_offset = 0;
+}
