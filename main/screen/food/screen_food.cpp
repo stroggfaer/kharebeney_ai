@@ -4,6 +4,7 @@
 #include "ssd1306.h"
 #include "../display.h"
 #include "../lib/utlis.h"
+#include "../lib/dictionary_text.h"
 #include <esp_timer.h>
 
 extern KharebeneyAgent* agent;
@@ -37,8 +38,8 @@ void draw_screen_food(SSD1306_t* oled) {
         }
     } else {
         // Show result
-        if (last_result_ok) ssd1306_display_text(oled, 3, "I ate", 4, false);
-        else ssd1306_display_text(oled, 3, "I don't want", 10, false);
+        if (last_result_ok) ssd1306_display_text(oled, 3, dict_get("action_ate"), 4, false);
+        else ssd1306_display_text(oled, 3, dict_get("action_refused"), 10, false);
     }
 
     ssd1306_show_buffer(oled);

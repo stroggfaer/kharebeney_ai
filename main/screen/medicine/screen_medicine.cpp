@@ -4,6 +4,7 @@
 #include "ssd1306.h"
 #include "../display.h"
 #include "../lib/utlis.h"
+#include "../lib/dictionary_text.h"
 #include <esp_timer.h>
 
 extern KharebeneyAgent* agent;
@@ -28,7 +29,7 @@ void draw_screen_medicine(SSD1306_t* oled) {
         // Show instruction
         ssd1306_display_text_small(oled, 3, 0, "Press B to treat", 14, false, false);
         if (!agent->needs_treatment()) {
-            ssd1306_display_text_small(oled, 4, 0, "Not needed", 10, false, false);
+            ssd1306_display_text_small(oled, 4, 0, dict_get("action_not_needed"), 10, false, false);
         }
     } else if (in_progress) {
         // Draw progress bar
@@ -43,7 +44,7 @@ void draw_screen_medicine(SSD1306_t* oled) {
             oled->_page[4]._segs[x] = (x - 44 < filled) ? 0xFF : 0x00;
         }
     } else if (result_shown) {
-        ssd1306_display_text(oled, 3, "Healed", 6, false);
+        ssd1306_display_text(oled, 3, dict_get("action_healed"), 6, false);
     }
 
     ssd1306_show_buffer(oled);

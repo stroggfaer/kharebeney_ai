@@ -161,16 +161,23 @@ void clear_sprite_region(SSD1306_t* oled, int start_x, int start_y, int pixel_si
 }
 
 // Эффект печатания текста с курсором и горизонтальным скроллингом
-void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int typing_speed_ms, bool (*should_continue)()) {
+void typewriter_effect_single_at(SSD1306_t* oled, const char* text, int page, int x_offset, int typing_speed_ms, bool (*should_continue)()) {
     if (!oled || !text) return;
 
     int len = strlen(text);
     int max_chars_on_screen = 16; // Предполагаем шрифт 8x8, экран 128px / 8 = 16 символов
     int text_y = page * 8; // Верхняя позиция текста
 
-    // Очищаем область текста один раз в начале
-    for (int p = page; p <= page; p++) { // Только страница текста
-        memset(oled->_page[p]._segs, 0, 128);
+    // Очищаем область текста один раз в начале (только нужный диапазон по X)
+    int initial_clear_width = 128 - x_offset;
+    if (initial_clear_width > 0) {
+        int x0 = x_offset;
+        int x1 = 127;
+        for (int p = page; p <= page; p++) {
+            for (int x = x0; x <= x1; x++) {
+                oled->_page[p]._segs[x] = 0;
+            }
+        }
     }
 
     for (int i = 0; i < len; i++) {
@@ -185,17 +192,22 @@ void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int t
         strncpy(display_buffer, text + start_index, display_len);
         display_buffer[display_len] = '\0';
 
-        // Очищаем область текста перед выводом нового
+        // Очищаем область текста перед выводом нового (только область под текст и курсор)
         int text_width = display_len * 8;
+        int clear_x0 = x_offset;
+        int clear_x1 = x_offset + text_width + 8;
+        if (clear_x1 > 127) clear_x1 = 127;
         for (int p = page; p <= page; p++) {
-            memset(oled->_page[p]._segs, 0, text_width + 8); // +8 для курсора
+            for (int x = clear_x0; x <= clear_x1; x++) {
+                oled->_page[p]._segs[x] = 0;
+            }
         }
 
         // Отображаем текст с помощью ssd1306_display_text_box1
-        ssd1306_display_text_box1(oled, page, 0, display_buffer, display_len, display_len, false, 0);
+        ssd1306_display_text_box1(oled, page, x_offset, display_buffer, display_len, display_len, false, 0);
 
         // Добавляем курсор: вертикальная линия в конце текста
-        int cursor_x = display_len * 8;
+        int cursor_x = x_offset + display_len * 8;
         int cursor_y_end = text_y + 7;
 
         for (int y = text_y; y <= cursor_y_end; y++) {
@@ -214,18 +226,23 @@ void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int t
     }
 }
 
+// Backwards compatible wrapper
+void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int typing_speed_ms, bool (*should_continue)()) {
+    typewriter_effect_single_at(oled, text, page, 0, typing_speed_ms, should_continue);
+}
+
 // Очередь эффектов печатания текста с паузами между текстами
-void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts, int page, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)()) {
+void typewriter_effect_queue_at(SSD1306_t* oled, const char* texts[], int num_texts, int page, int x_offset, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)()) {
     if (!oled || !texts || num_texts <= 0) return;
 
     for (int t = 0; t < num_texts; t++) {
         if (should_continue && !should_continue()) break; // Прерываем очередь
 
-        // Очищаем экран перед новым текстом
-        ssd1306_clear_screen(oled, false);
+        // Очищаем центр экрана перед новым текстом, чтобы не трогать верх/низ меню
+        clear_screen_center(oled);
 
-        // Печатаем текущий текст
-        typewriter_effect_single(oled, texts[t], page, typing_speed_ms, should_continue);
+        // Печатаем текущий текст в указанной позиции
+        typewriter_effect_single_at(oled, texts[t], page, x_offset, typing_speed_ms, should_continue);
 
         // Задержка перед следующим текстом
         if (t < num_texts - 1) {
@@ -233,4 +250,9 @@ void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts
             if (should_continue && !should_continue()) break;
         }
     }
+}
+
+// Backwards compatible wrapper: draw at x=0
+void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts, int page, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)()) {
+    typewriter_effect_queue_at(oled, texts, num_texts, page, 0, inter_text_delay_ms, typing_speed_ms, should_continue);
 }

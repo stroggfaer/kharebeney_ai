@@ -77,23 +77,34 @@ void render_pico(SSD1306_t* oled) {
     pico_prev_x = pico_x;
     pico_prev_y = pico_y;
 
-    // Простая тиковая логика: двигаемся на 1 пиксель каждый тик (для заметности)
-    pico_tick++;
-    // Двигаемся на 1 пиксель каждый вызов
-    pico_x += pico_dir * 1; // шаг 1px
-    if (pico_x <= pico_left_bound) {
-        pico_x = pico_left_bound;
-        pico_dir = 1;
-    } else if (pico_x >= pico_right_bound) {
-        pico_x = pico_right_bound;
-        pico_dir = -1;
-    }
+    // If the emotion is neutral, we let Pico wander; otherwise hold him on the left (to make room for right-side text)
+    if (ename && strcmp(ename, "emoji_neutral") == 0) {
+        // Простая тиковая логика: двигаемся на 1 пиксель каждый тик (для заметности)
+        pico_tick++;
+        // Двигаемся на 1 пиксель каждый вызов
+        pico_x += pico_dir * 1; // шаг 1px
+        if (pico_x <= pico_left_bound) {
+            pico_x = pico_left_bound;
+            pico_dir = 1;
+        } else if (pico_x >= pico_right_bound) {
+            pico_x = pico_right_bound;
+            pico_dir = -1;
+        }
 
-    if (pico_prev_x != pico_x) {
-        // Легкий отладочный вывод — только изменения позиции
-        printf("PICO: tick=%d prev=%d cur=%d dir=%d\n", pico_tick, pico_prev_x, pico_x, pico_dir);
-        // Очищаем область предыдущей позиции
-        clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
+        if (pico_prev_x != pico_x) {
+            // Легкий отладочный вывод — только изменения позиции
+            printf("PICO: tick=%d prev=%d cur=%d dir=%d\n", pico_tick, pico_prev_x, pico_x, pico_dir);
+            // Очищаем область предыдущей позиции
+            clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
+        }
+    } else {
+        // Not neutral: pin Pico to left bound and clear previous if moved
+        pico_tick++;
+        int target_x = pico_left_bound;
+        if (pico_prev_x != target_x) {
+            clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
+        }
+        pico_x = target_x;
     }
 
     // Отрисовка спрайта в текущей позиции — bitmap selected by emotion mapping

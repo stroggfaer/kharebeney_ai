@@ -87,15 +87,13 @@ static void draw_top_bottom_menu(SSD1306_t* oled, const MenuState* state) {
 
     // Чистим только строки, где меню (чтобы избежать мерцания)
     memset(oled->_page[0]._segs, 0, 128);
-    memset(oled->_page[6]._segs, 0, 128);
+    memset(oled->_page[7]._segs, 0, 128);
 
     // ssd1306_display_text(oled, 0, topBuf, strlen(topBuf), false);
     // ssd1306_display_text(oled, 6, bottomBuf, strlen(bottomBuf), false);
 
     ssd1306_display_text_small(oled, 0, 0, topBuf, strlen(topBuf), false, false);
-    ssd1306_display_text_small(oled, 6, 0, bottomBuf, strlen(bottomBuf), false, false);
-
-    
+    ssd1306_display_text_small(oled, 7, 0, bottomBuf, strlen(bottomBuf), false, false);
 }
 
 // ────────────────────────────────────────────────

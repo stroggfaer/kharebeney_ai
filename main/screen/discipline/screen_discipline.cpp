@@ -4,10 +4,9 @@
 #include "ssd1306.h"
 #include "../display.h"
 #include "../lib/utlis.h"
+#include "../lib/dictionary_text.h"
 
 extern KharebeneyAgent* agent;
-
-static const char* options = nullptr; // keep symbol space
 
 void screen_discipline_init() {
     // noop - initialized on demand in handlers
@@ -31,8 +30,8 @@ void draw_screen_discipline(SSD1306_t* oled) {
             ssd1306_display_text_small(oled, page, 0, buf, strlen(buf), false, false);
         }
     } else {
-        if (opt_selected == 0) ssd1306_display_text(oled, 3, "Pet punished", 12, false);
-        else ssd1306_display_text(oled, 3, "Pet praised", 12, false);
+        if (opt_selected == 0) ssd1306_display_text(oled, 3, dict_get("action_punished"), 12, false);
+        else ssd1306_display_text(oled, 3, dict_get("action_praised"), 12, false);
     }
 
     ssd1306_show_buffer(oled);

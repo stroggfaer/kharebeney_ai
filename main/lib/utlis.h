@@ -66,6 +66,9 @@ void format_time_string(int hour, int minute, int second, char* buffer);
  */
 void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int typing_speed_ms, bool (*should_continue)());
 
+// Variant that draws the typing effect at an X offset (pixels) within the page.
+void typewriter_effect_single_at(SSD1306_t* oled, const char* text, int page, int x_offset, int typing_speed_ms, bool (*should_continue)());
+
 /**
  * @brief Очередь эффектов печатания текста с паузами между текстами
  * @param oled Указатель на структуру дисплея SSD1306_t
@@ -80,5 +83,8 @@ void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int t
  * Между текстами пауза inter_text_delay_ms. Каждый текст можно прервать.
  */
 void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts, int page, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)());
+
+// Variant that draws the queue at an X offset (pixels) within the page.
+void typewriter_effect_queue_at(SSD1306_t* oled, const char* texts[], int num_texts, int page, int x_offset, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)());
 
 #endif // UTILS_H

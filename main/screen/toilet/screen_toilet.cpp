@@ -4,6 +4,7 @@
 #include "ssd1306.h"
 #include "../display.h"
 #include "../lib/utlis.h"
+#include "../lib/dictionary_text.h"
 #include <esp_timer.h>
 
 extern KharebeneyAgent* agent;
@@ -23,10 +24,10 @@ void draw_screen_toilet(SSD1306_t* oled) {
         if (agent->has_poop()) {
             ssd1306_display_text_small(oled, 3, 0, "Press B to clean", 16, false, false);
         } else {
-            ssd1306_display_text_small(oled, 3, 0, "Nothing to clean", 16, false, false);
+            ssd1306_display_text_small(oled, 3, 0, dict_get("action_nothing_to_clean"), 16, false, false);
         }
     } else {
-        ssd1306_display_text(oled, 3, "Cleaned", 7, false);
+        ssd1306_display_text(oled, 3, dict_get("action_cleaned"), 7, false);
     }
 
     ssd1306_show_buffer(oled);

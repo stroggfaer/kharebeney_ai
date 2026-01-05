@@ -16,6 +16,8 @@ idf_component_register(
          "characters/template/render_template.cpp"
          "lib/utlis.cpp"
          "lib/animations_pixel.cpp"
+         "lib/dictionary_text.cpp"
+         "lib/typewriter_manager.cpp"
          "core/embedding.cpp"
          "core/simple_systems.cpp"
          "core/kharebeney_agent.cpp"
