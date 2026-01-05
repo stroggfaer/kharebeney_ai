@@ -50,4 +50,35 @@ bool set_system_time(int hour, int minute, int second);
  */
 void format_time_string(int hour, int minute, int second, char* buffer);
 
+/**
+ * @brief Эффект печатания текста с курсором и горизонтальным скроллингом
+ * @param oled Указатель на структуру дисплея SSD1306_t
+ * @param text Строка текста для отображения
+ * @param page Номер страницы (0-7) для отображения текста
+ * @param typing_speed_ms Задержка в миллисекундах между появлением символов
+ * @param should_continue Функция-проверка для прерывания эффекта (возвращает true для продолжения), может быть nullptr
+ *
+ * Функция имитирует эффект печатной машинки: текст появляется посимвольно с курсором в конце.
+ * При превышении ширины экрана (16 символов) происходит горизонтальный скроллинг влево,
+ * чтобы курсор оставался видимым. Использует ssd1306_display_text_box1 для позиционирования
+ * и минимизирует мерцание путем очистки только области текста.
+ * Можно прервать, если should_continue != nullptr и возвращает false.
+ */
+void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int typing_speed_ms, bool (*should_continue)());
+
+/**
+ * @brief Очередь эффектов печатания текста с паузами между текстами
+ * @param oled Указатель на структуру дисплея SSD1306_t
+ * @param texts Массив строк для отображения
+ * @param num_texts Количество строк в массиве
+ * @param page Номер страницы (0-7) для отображения текста
+ * @param inter_text_delay_ms Задержка в миллисекундах между текстами
+ * @param typing_speed_ms Задержка в миллисекундах между появлением символов
+ * @param should_continue Функция-проверка для прерывания эффекта (возвращает true для продолжения), может быть nullptr
+ *
+ * Функция последовательно отображает тексты из массива с эффектом печатания.
+ * Между текстами пауза inter_text_delay_ms. Каждый текст можно прервать.
+ */
+void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts, int page, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)());
+
 #endif // UTILS_H

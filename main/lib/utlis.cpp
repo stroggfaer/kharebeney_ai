@@ -3,6 +3,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 // Функция для центрирования и отображения спрайта на экране
 void display_centered_sprite(SSD1306_t* oled, const uint8_t* sprite_matrix, int sprite_width, int sprite_height, int pixel_size) {
@@ -154,6 +156,81 @@ void clear_sprite_region(SSD1306_t* oled, int start_x, int start_y, int pixel_si
     for (int page = page0; page <= page1; page++) {
         for (int x = x0; x <= x1; x++) {
             oled->_page[page]._segs[x] = 0;
+        }
+    }
+}
+
+// Эффект печатания текста с курсором и горизонтальным скроллингом
+void typewriter_effect_single(SSD1306_t* oled, const char* text, int page, int typing_speed_ms, bool (*should_continue)()) {
+    if (!oled || !text) return;
+
+    int len = strlen(text);
+    int max_chars_on_screen = 16; // Предполагаем шрифт 8x8, экран 128px / 8 = 16 символов
+    int text_y = page * 8; // Верхняя позиция текста
+
+    // Очищаем область текста один раз в начале
+    for (int p = page; p <= page; p++) { // Только страница текста
+        memset(oled->_page[p]._segs, 0, 128);
+    }
+
+    for (int i = 0; i < len; i++) {
+        if (should_continue && !should_continue()) break; // Прерываем, если нужно
+
+        // Определяем, сколько символов показать и с какого индекса начать
+        int display_len = (i + 1 > max_chars_on_screen) ? max_chars_on_screen : i + 1;
+        int start_index = (i + 1 > max_chars_on_screen) ? i + 1 - max_chars_on_screen : 0;
+
+        // Копируем подстроку для отображения
+        char display_buffer[max_chars_on_screen + 1];
+        strncpy(display_buffer, text + start_index, display_len);
+        display_buffer[display_len] = '\0';
+
+        // Очищаем область текста перед выводом нового
+        int text_width = display_len * 8;
+        for (int p = page; p <= page; p++) {
+            memset(oled->_page[p]._segs, 0, text_width + 8); // +8 для курсора
+        }
+
+        // Отображаем текст с помощью ssd1306_display_text_box1
+        ssd1306_display_text_box1(oled, page, 0, display_buffer, display_len, display_len, false, 0);
+
+        // Добавляем курсор: вертикальная линия в конце текста
+        int cursor_x = display_len * 8;
+        int cursor_y_end = text_y + 7;
+
+        for (int y = text_y; y <= cursor_y_end; y++) {
+            int page_idx = y / 8;
+            int bit = y % 8;
+            if (cursor_x < 128) {
+                oled->_page[page_idx]._segs[cursor_x] |= (1 << bit);
+            }
+        }
+
+        // Обновляем экран
+        ssd1306_show_buffer(oled);
+
+        // Задержка
+        vTaskDelay(pdMS_TO_TICKS(typing_speed_ms));
+    }
+}
+
+// Очередь эффектов печатания текста с паузами между текстами
+void typewriter_effect_queue(SSD1306_t* oled, const char* texts[], int num_texts, int page, int inter_text_delay_ms, int typing_speed_ms, bool (*should_continue)()) {
+    if (!oled || !texts || num_texts <= 0) return;
+
+    for (int t = 0; t < num_texts; t++) {
+        if (should_continue && !should_continue()) break; // Прерываем очередь
+
+        // Очищаем экран перед новым текстом
+        ssd1306_clear_screen(oled, false);
+
+        // Печатаем текущий текст
+        typewriter_effect_single(oled, texts[t], page, typing_speed_ms, should_continue);
+
+        // Задержка перед следующим текстом
+        if (t < num_texts - 1) {
+            vTaskDelay(pdMS_TO_TICKS(inter_text_delay_ms));
+            if (should_continue && !should_continue()) break;
         }
     }
 }
