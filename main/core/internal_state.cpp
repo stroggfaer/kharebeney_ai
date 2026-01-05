@@ -65,7 +65,9 @@ void InternalState::update() {
         states.time += time_delta / 1000;
         states.age += time_delta / 1000;
 
-        check_level_up();
+    // Иногда питомец может сделать "помёт" (упрощённый триггер): если голод резко упал
+    // (например после еды сладкого) это может быть установлено внешними методами.
+    // По умолчанию флаг остается прежним.
         last_update_time = current_time;
     }
 }
@@ -138,6 +140,14 @@ void InternalState::set_states(const InternalStates* new_states) {
         // printf("States set\n");
     }
 } 
+
+void InternalState::set_dirty(bool d) {
+    states.dirty = d ? 1 : 0;
+}
+
+bool InternalState::is_dirty() const {
+    return states.dirty != 0;
+}
 
 uint32_t InternalState::get_critical_states() const {
     uint32_t critical = 0;

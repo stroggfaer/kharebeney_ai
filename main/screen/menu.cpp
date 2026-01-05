@@ -216,6 +216,27 @@ void menu_update_active_screen(SSD1306_t* oled, MenuState* state) {
         return;
     }
 
+    // Обновление активных подэкранов (SUBMENU)
+    if (state->mode == SCREEN_SUBMENU) {
+        bool should_close = false;
+        if (state->currentScreen == 'E') {
+            if (screen_food_update(0)) should_close = true;
+        } else if (state->currentScreen == 'M') {
+            if (screen_medicine_update(0)) should_close = true;
+        } else if (state->currentScreen == 'T') {
+            if (screen_toilet_update(0)) should_close = true;
+        } else if (state->currentScreen == 'D') {
+            if (screen_discipline_update(0)) should_close = true;
+        }
+
+        if (should_close) {
+            state->mode = SCREEN_MAIN;
+            state->is_menu_show = true;
+            menu_draw(oled, state);
+            return;
+        }
+    }
+
     // Обновление главного экрана — нужно перерисовывать каждый тик,
     // чтобы анимация (Pico) могла продвигаться
     if (state->mode == SCREEN_MAIN) {
@@ -288,6 +309,10 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
             state->is_menu_show = true;
             // Initialize specific submenu state only once on entry
             if (state->currentScreen == 'C') screen_status_init();
+            if (state->currentScreen == 'E') screen_food_init();
+            if (state->currentScreen == 'M') screen_medicine_init();
+            if (state->currentScreen == 'T') screen_toilet_init();
+            if (state->currentScreen == 'D') screen_discipline_init();
             menu_draw(oled, state);
             // Consume the button that caused submenu entry so it doesn't immediately act as scroll
             return;
@@ -309,6 +334,46 @@ void menu_handle_input(SSD1306_t* oled, MenuState* state, int btnA, int btnB, in
             }
             if (btnB == 0) {
                 handle_screen_status_input('B');
+                menu_draw(oled, state);
+            }
+        }
+
+        // Submenu inputs: Food
+        if (state->mode == SCREEN_SUBMENU && state->currentScreen == 'E') {
+            if (btnA == 0) {
+                handle_screen_food_input('A');
+                menu_draw(oled, state);
+            }
+            if (btnB == 0) {
+                handle_screen_food_input('B');
+                menu_draw(oled, state);
+            }
+        }
+
+        // Submenu inputs: Medicine
+        if (state->mode == SCREEN_SUBMENU && state->currentScreen == 'M') {
+            if (btnB == 0) {
+                handle_screen_medicine_input('B');
+                menu_draw(oled, state);
+            }
+        }
+
+        // Submenu inputs: Toilet
+        if (state->mode == SCREEN_SUBMENU && state->currentScreen == 'T') {
+            if (btnB == 0) {
+                handle_screen_toilet_input('B');
+                menu_draw(oled, state);
+            }
+        }
+
+        // Submenu inputs: Discipline
+        if (state->mode == SCREEN_SUBMENU && state->currentScreen == 'D') {
+            if (btnA == 0) {
+                handle_screen_discipline_input('A');
+                menu_draw(oled, state);
+            }
+            if (btnB == 0) {
+                handle_screen_discipline_input('B');
                 menu_draw(oled, state);
             }
         }

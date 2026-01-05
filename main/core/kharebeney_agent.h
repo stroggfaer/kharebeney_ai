@@ -45,6 +45,15 @@ public:
     void handle_user_input(const char* command);
     void trigger_emotion(const char* emotion, float intensity);
     const char* get_emotional_description() const;
+
+    // Simple interaction helpers used by UI screens
+    bool offer_food(const char* food); // returns true if pet accepted the food
+    bool needs_treatment() const;
+    void apply_medicine();
+    bool has_poop() const;
+    void clean_poop();
+    void punish();
+    void praise();
     std::vector<std::string> get_learning_insights() const;
     const LifecycleInfo get_lifecycle_info() const;
     std::vector<MemoryRecord> search_memories(const char* query) const;

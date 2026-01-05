@@ -216,6 +216,85 @@ void KharebeneyAgent::handle_user_input(const char* command) {
     LOG_INFO("User input handled: command=%s", command);
 }
 
+bool KharebeneyAgent::offer_food(const char* food) {
+    if (!food) return false;
+    const InternalStates* s = internal_state.get_states();
+
+    // Refuse if not hungry
+    if (s->hunger < 0.2f) {
+        LOG_INFO("Offer food '%s' refused: not hungry (hunger=%.2f)", food, s->hunger);
+        return false;
+    }
+
+    // Accept - perform feed action
+    internal_state.perform_action("feed");
+
+    // Food specific effects
+    std::string f(food);
+    if (f == "tea") {
+        InternalStates ns = *internal_state.get_states();
+        ns.happiness = std::min(1.0f, ns.happiness + 0.03f);
+        internal_state.set_states(&ns);
+    } else if (f == "kasha" || f == "soup") {
+        InternalStates ns = *internal_state.get_states();
+        ns.hunger = std::max(0.0f, ns.hunger - 0.1f); // extra fill
+        ns.happiness = std::min(1.0f, ns.happiness + 0.05f);
+        internal_state.set_states(&ns);
+    } else if (f == "candies" || f == "candy" || f == "конфеты") {
+        InternalStates ns = *internal_state.get_states();
+        ns.happiness = std::min(1.0f, ns.happiness + 0.15f);
+        ns.health = std::max(0.0f, ns.health - 0.05f); // sweets harm health a bit
+        ns.dirty = 1; // sweets may cause 'poop'
+        internal_state.set_states(&ns);
+    }
+
+    LOG_INFO("Food accepted: %s", food);
+    return true;
+}
+
+bool KharebeneyAgent::needs_treatment() const {
+    const InternalStates* s = internal_state.get_states();
+    return s->health < 0.9f; // simple threshold
+}
+
+void KharebeneyAgent::apply_medicine() {
+    // Apply heal action a few times to restore health
+    for (int i = 0; i < 3; ++i) {
+        internal_state.perform_action("heal");
+    }
+    LOG_INFO("Medicine applied");
+}
+
+bool KharebeneyAgent::has_poop() const {
+    return internal_state.is_dirty();
+}
+
+void KharebeneyAgent::clean_poop() {
+    internal_state.set_dirty(false);
+    // small happiness increase after cleaning
+    InternalStates ns = *internal_state.get_states();
+    ns.happiness = std::min(1.0f, ns.happiness + 0.05f);
+    internal_state.set_states(&ns);
+    LOG_INFO("Toilet cleaned");
+}
+
+void KharebeneyAgent::punish() {
+    // Reduce happiness and maybe improve discipline (simplified)
+    InternalStates ns = *internal_state.get_states();
+    ns.happiness = std::max(0.0f, ns.happiness - 0.15f);
+    ns.social = std::max(0.0f, ns.social - 0.05f);
+    internal_state.set_states(&ns);
+    LOG_INFO("Pet punished");
+}
+
+void KharebeneyAgent::praise() {
+    InternalStates ns = *internal_state.get_states();
+    ns.happiness = std::min(1.0f, ns.happiness + 0.15f);
+    ns.social = std::min(1.0f, ns.social + 0.05f);
+    internal_state.set_states(&ns);
+    LOG_INFO("Pet praised");
+}
+
 void KharebeneyAgent::trigger_emotion(const char* emotion, float intensity) {
     emotion_system.trigger_emotion(emotion, intensity);
     LOG_INFO("Emotion triggered: emotion=%s, intensity=%.2f", emotion, intensity);

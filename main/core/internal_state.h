@@ -18,6 +18,7 @@ typedef struct {
     uint32_t level;    // Уровень
     uint32_t age;      // Возраст в секундах
     uint32_t time;     // Время в секундах
+    uint8_t dirty;   // Флаг: есть ли помёт/грязь (0/1)
 } InternalStates;
 
 // Эффекты действий на состояния
@@ -49,6 +50,11 @@ public:
 
     void update();
     bool perform_action(const char* action);
+
+    // Toilet / dirty flag helpers
+    void set_dirty(bool d);
+    bool is_dirty() const;
+
     const InternalStates* get_states() const { return &states; }
     void set_states(const InternalStates* new_states);
     uint32_t get_critical_states() const;
