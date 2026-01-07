@@ -189,7 +189,7 @@ void InternalState::check_level_up() {
 
     if (states.age >= required_time) {
         states.level++;
-        printf("Level up! New level: %u\n", (unsigned int)states.level);
+        // Level up notification
 
         // Бонус за уровень
         states.health = std::min(1.0f, states.health + 0.1f);
@@ -289,4 +289,22 @@ bool InternalState::validate_state() const {
     }
     
     return true;
+}
+
+void InternalState::log_current_states() const {
+    ESP_LOGI(TAG, "=== Character States ===");
+    ESP_LOGI(TAG, "Hunger:    %3d%%", (int)(states.hunger * 100));
+    ESP_LOGI(TAG, "Happiness: %3d%%", (int)(states.happiness * 100));
+    ESP_LOGI(TAG, "Health:    %3d%%", (int)(states.health * 100));
+    ESP_LOGI(TAG, "Energy:    %3d%%", (int)(states.energy * 100));
+    ESP_LOGI(TAG, "Social:    %3d%%", (int)(states.social * 100));
+    ESP_LOGI(TAG, "Curiosity: %3d%%", (int)(states.curiosity * 100));
+    ESP_LOGI(TAG, "Level:     %lu", (unsigned long)states.level);
+    
+    uint32_t age_years = states.age / (3600 * 24 * 365);
+    uint32_t age_days = (states.age % (3600 * 24 * 365)) / (3600 * 24);
+    ESP_LOGI(TAG, "Age:       %lu years, %lu days", (unsigned long)age_years, (unsigned long)age_days);
+    
+    ESP_LOGI(TAG, "Dirty:     %s", states.dirty ? "Yes" : "No");
+    ESP_LOGI(TAG, "=======================");
 }

@@ -75,6 +75,9 @@ public:
     const LearningSystem& get_learning_system() const { return learning_system; }
     const PromptSystems& get_prompt_system() const { return prompt_system; }
     PromptSystems& get_prompt_system() { return prompt_system; }
+    
+    // Логирование текущего состояния персонажа
+    void log_character_states() const { internal_state.log_current_states(); }
 };
 
 // Объявление глобальной переменной агента

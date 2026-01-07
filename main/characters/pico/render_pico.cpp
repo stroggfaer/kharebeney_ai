@@ -66,11 +66,10 @@ void render_pico(SSD1306_t* oled) {
 
     if (!pico_initialized) pico_init();
     // Лог — только ключевой вызов для персонажа
-    printf("RENDER_PICO: called agent=%p x=%d dir=%d\n", (void*)agent, pico_x, pico_dir);
 
     // Choose sprite based on agent emotion (centralized mapping in emotions_mrx.h)
     const Emotion* em = agent->get_emotional_state();
-    const char* ename = em ? em->name.c_str() : nullptr;
+    const char* ename = em ? em->name.c_str() : "neutral";
     const uint8_t* bmp = get_emotion_bitmap(ename);
 
     // Сохраняем предыдущую позицию и очищаем её аккуратно
@@ -78,10 +77,9 @@ void render_pico(SSD1306_t* oled) {
     pico_prev_y = pico_y;
 
     // If the emotion is neutral, we let Pico wander; otherwise hold him on the left (to make room for right-side text)
-    if (ename && strcmp(ename, "emoji_neutral") == 0) {
-        // Простая тиковая логика: двигаемся на 1 пиксель каждый тик (для заметности)
+    if (strcmp(ename, "neutral") == 0) {
+        // Простая тиковая логика: двигаемся влево/вправо внутри границ
         pico_tick++;
-        // Двигаемся на 1 пиксель каждый вызов
         pico_x += pico_dir * 1; // шаг 1px
         if (pico_x <= pico_left_bound) {
             pico_x = pico_left_bound;
@@ -92,8 +90,6 @@ void render_pico(SSD1306_t* oled) {
         }
 
         if (pico_prev_x != pico_x) {
-            // Легкий отладочный вывод — только изменения позиции
-            printf("PICO: tick=%d prev=%d cur=%d dir=%d\n", pico_tick, pico_prev_x, pico_x, pico_dir);
             // Очищаем область предыдущей позиции
             clear_sprite_region(oled, pico_prev_x, pico_prev_y, PICO_PIXEL_SIZE, EMOJI_MRX_WIDTH, EMOJI_MRX_HEIGHT);
         }

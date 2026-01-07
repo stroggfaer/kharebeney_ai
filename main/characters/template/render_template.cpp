@@ -44,7 +44,6 @@ void render_template(SSD1306_t* oled) {
     if (curr_x >= 128 - TEMPLATE_FRAME_W * PIX - 2) { curr_x = 128 - TEMPLATE_FRAME_W * PIX - 2; dir = -1; }
 
     if (prev_x != curr_x) {
-        printf("ANIM_TEMPLATE: prev=%d cur=%d dir=%d\n", prev_x, curr_x, dir);
         clear_sprite_region(oled, prev_x, prev_y, PIX, TEMPLATE_FRAME_W, TEMPLATE_FRAME_H);
     }
 

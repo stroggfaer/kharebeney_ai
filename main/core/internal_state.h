@@ -66,6 +66,9 @@ public:
     
     // Метод валидации состояния
     bool validate_state() const;
+
+    // Логирование текущего состояния параметров
+    void log_current_states() const;
 };
 
 #endif // INTERNAL_STATE_H

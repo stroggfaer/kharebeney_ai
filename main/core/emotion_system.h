@@ -10,6 +10,7 @@
 #include "simple_systems.h"     // Подключаем определение PooledString
 #include "error_handling.h"
 #include "simple_logger.h"
+#include "internal_state.h"     // Подключаем для работы с состояниями
 
 // Структура эмоции
 typedef struct {
@@ -28,12 +29,14 @@ private:
     static const char* TAG;
 
     void normalize_emotions();
+    void calculate_emotion_from_states(const InternalStates* states); // NEW: автоматический расчёт эмоций из состояний
 
 public:
     EmotionSystem();
     ~EmotionSystem() = default;
 
     void update();
+    void update_with_states(const InternalStates* states); // NEW: обновление с учётом состояний
     void trigger_emotion(const char* emotion_name, float intensity);
     const Emotion* get_current_emotion() const;
     const char* get_emotional_description() const;

@@ -140,7 +140,9 @@ extern "C" void app_main(void) {
         _main_loop_counter++;
         // Логируем каждые 50 тиков (~1s при задержке 20ms), чтобы не спамить
         if (_main_loop_counter % 50 == 0) {
-            // printf("MAIN_LOOP: tick=%d mode=%d is_menu_show=%d\n", _main_loop_counter, g_menu_state.mode, g_menu_state.is_menu_show);
+            if (agent) {
+                agent->log_character_states();
+            }
         }
 
         menu_update_status(&oled, &g_menu_state);

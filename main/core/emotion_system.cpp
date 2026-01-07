@@ -14,23 +14,154 @@ EmotionSystem::EmotionSystem() :
     // Инициализируем пул памяти для EmotionSystem
     EmotionSystemPool::init();
     
-    // Инициализация эмоций
+    // Инициализация эмоций - добавляем "neutral" как основную
     emotions = {
-        {EmotionPooledString("joy"), 0.5f, 1.2f},
+        {EmotionPooledString("neutral"), 0.7f, 1.0f},    // Нейтральное состояние (базовое)
+        {EmotionPooledString("joy"), 0.2f, 1.2f},
         {EmotionPooledString("apathy"), 0.0f, 0.8f},
         {EmotionPooledString("discontent"), 0.0f, 0.9f},
         {EmotionPooledString("capricious"), 0.0f, 1.1f},
         {EmotionPooledString("anger"), 0.0f, 1.3f},
         {EmotionPooledString("satisfaction"), 0.0f, 1.1f},
-        {EmotionPooledString("curiosity"), 0.3f, 1.4f},
+        {EmotionPooledString("curiosity"), 0.1f, 1.4f},
         {EmotionPooledString("fear"), 0.0f, 0.7f},
         {EmotionPooledString("excitement"), 0.0f, 1.3f},
-        {EmotionPooledString("calm"), 0.2f, 1.0f},
+        {EmotionPooledString("calm"), 0.1f, 1.0f},
         {EmotionPooledString("loneliness"), 0.0f, 0.9f},
-        {EmotionPooledString("love"), 0.1f, 1.2f}
+        {EmotionPooledString("love"), 0.0f, 1.2f},
+        // Эмоции для критических состояний
+        {EmotionPooledString("hunger_stress"), 0.0f, 1.5f},
+        {EmotionPooledString("tired"), 0.0f, 1.2f},
+        {EmotionPooledString("sick"), 0.0f, 1.4f},
+        {EmotionPooledString("sad"), 0.0f, 1.2f}
     };
 
-    LOG_INFO("EmotionSystem initialized");
+    LOG_INFO("EmotionSystem initialized with neutral state");
+}
+
+void EmotionSystem::calculate_emotion_from_states(const InternalStates* states) {
+    if (!states) return;
+    
+    // Рассчитываем общее благополучие персонажа
+    float wellbeing = 0.0f;
+    wellbeing += states->happiness * 0.25f;      // Счастье - 25%
+    wellbeing += states->health * 0.25f;          // Здоровье - 25%
+    wellbeing += states->energy * 0.20f;          // Энергия - 20%
+    wellbeing += (1.0f - states->hunger) * 0.15f; // Сытость (1-hunger) - 15%
+    wellbeing += states->social * 0.10f;          // Социальность - 10%
+    wellbeing += states->curiosity * 0.05f;       // Любопытство - 5%
+    
+    // Общее состояние в диапазоне [0, 1]
+    
+    // Находим эмоции
+    float neutral_intensity = 0.0f;
+    float joy_intensity = 0.0f;
+    float sadness_intensity = 0.0f;
+    float fear_intensity = 0.0f;
+    float anger_intensity = 0.0f;
+    float curiosity_intensity = 0.0f;
+    float fatigue_intensity = 0.0f;
+    float hunger_stress_intensity = 0.0f;
+    
+    // Базовое настроение от благополучия
+    if (wellbeing >= 0.7f) {
+        joy_intensity = (wellbeing - 0.7f) / 0.3f * 0.5f + 0.2f;
+        neutral_intensity = 0.3f;
+    } else if (wellbeing >= 0.4f) {
+        neutral_intensity = 0.5f;
+        joy_intensity = wellbeing * 0.3f;
+    } else {
+        neutral_intensity = 0.2f;
+        sadness_intensity = (0.4f - wellbeing) / 0.4f * 0.5f;
+    }
+    
+    // Корректировка от конкретных состояний
+    // Голод
+    if (states->hunger > 0.7f) {
+        hunger_stress_intensity = (states->hunger - 0.7f) / 0.3f * 0.6f;
+        sadness_intensity += 0.2f;
+        neutral_intensity = std::max(0.0f, neutral_intensity - 0.3f);
+    }
+    
+    // Низкая энергия
+    if (states->energy < 0.3f) {
+        fatigue_intensity = (0.3f - states->energy) / 0.3f * 0.5f;
+        sadness_intensity += 0.1f;
+        neutral_intensity = std::max(0.0f, neutral_intensity - 0.2f);
+    }
+    
+    // Низкое здоровье
+    if (states->health < 0.4f) {
+        fear_intensity = (0.4f - states->health) / 0.4f * 0.4f;
+        sadness_intensity += 0.2f;
+        neutral_intensity = std::max(0.0f, neutral_intensity - 0.2f);
+    }
+    
+    // Низкое счастье
+    if (states->happiness < 0.3f) {
+        sadness_intensity = (0.3f - states->happiness) / 0.3f * 0.6f;
+        neutral_intensity = std::max(0.0f, neutral_intensity - 0.3f);
+    }
+    
+    // Низкая социальность
+    if (states->social < 0.2f) {
+        fear_intensity += 0.2f;
+    }
+    
+    // Высокое любопытство
+    if (states->curiosity > 0.7f) {
+        curiosity_intensity = (states->curiosity - 0.7f) / 0.3f * 0.4f;
+    }
+    
+    // Высокая энергия + высокое любопытство = возбуждение
+    if (states->energy > 0.7f && states->curiosity > 0.6f) {
+        // Возбуждение уже учтено в curiosity
+    }
+    
+    // Грязь вызывает недовольство
+    if (states->dirty) {
+        anger_intensity = 0.3f;
+        sadness_intensity += 0.1f;
+    }
+    
+    // Ограничиваем интенсивности
+    neutral_intensity = std::max(0.0f, std::min(1.0f, neutral_intensity));
+    joy_intensity = std::max(0.0f, std::min(1.0f, joy_intensity));
+    sadness_intensity = std::max(0.0f, std::min(1.0f, sadness_intensity));
+    fear_intensity = std::max(0.0f, std::min(1.0f, fear_intensity));
+    anger_intensity = std::max(0.0f, std::min(1.0f, anger_intensity));
+    curiosity_intensity = std::max(0.0f, std::min(1.0f, curiosity_intensity));
+    fatigue_intensity = std::max(0.0f, std::min(1.0f, fatigue_intensity));
+    hunger_stress_intensity = std::max(0.0f, std::min(1.0f, hunger_stress_intensity));
+    
+    // Применяем рассчитанные интенсивности
+    for (auto& emotion : emotions) {
+        if (strcmp(emotion.name.c_str(), "neutral") == 0) {
+            emotion.intensity = neutral_intensity;
+        } else if (strcmp(emotion.name.c_str(), "joy") == 0) {
+            emotion.intensity = joy_intensity;
+        } else if (strcmp(emotion.name.c_str(), "loneliness") == 0) {
+            emotion.intensity = sadness_intensity;
+        } else if (strcmp(emotion.name.c_str(), "fear") == 0) {
+            emotion.intensity = fear_intensity;
+        } else if (strcmp(emotion.name.c_str(), "anger") == 0) {
+            emotion.intensity = anger_intensity;
+        } else if (strcmp(emotion.name.c_str(), "curiosity") == 0) {
+            emotion.intensity = curiosity_intensity;
+        } else if (strcmp(emotion.name.c_str(), "tired") == 0) {
+            emotion.intensity = fatigue_intensity;
+        } else if (strcmp(emotion.name.c_str(), "hunger_stress") == 0) {
+            emotion.intensity = hunger_stress_intensity;
+        } else {
+            // Другие эмоции затухают при авторасчёте
+            emotion.intensity *= 0.95f;
+        }
+    }
+    
+    normalize_emotions();
+    
+    LOG_DEBUG("Emotions calculated from states: wellbeing=%.2f, neutral=%.2f, joy=%.2f, sadness=%.2f",
+              wellbeing, neutral_intensity, joy_intensity, sadness_intensity);
 }
 
 void EmotionSystem::update() {
@@ -40,18 +171,15 @@ void EmotionSystem::update() {
     if (time_delta > 0) {
         LOG_DEBUG("Updating emotions, time delta=%u ms", time_delta);
         
-        // Затухание эмоций
+        // Затухание эмоций (кроме neutral который поддерживается состояниями)
         for (auto& emotion : emotions) {
-            if (emotion.intensity > 0) {
+            // neutral не затухает - он поддерживается состояниями
+            if (strcmp(emotion.name.c_str(), "neutral") != 0 && emotion.intensity > 0) {
                 float old_intensity = emotion.intensity;
-                // Исправляем расчет затухания: используем правильные единицы времени и коэффициент
                 emotion.intensity = std::max(0.0f, emotion.intensity - decay_rate * time_delta / 1000.0f);
                 if (old_intensity > 0 && emotion.intensity == 0) {
                     LOG_DEBUG("Emotion %s decayed to zero", emotion.name.c_str());
                 }
-                // Логируем изменение интенсивности для отладки
-                LOG_DEBUG("Emotion %s intensity changed from %.3f to %.3f",
-                          emotion.name.c_str(), old_intensity, emotion.intensity);
             }
         }
 
@@ -60,6 +188,14 @@ void EmotionSystem::update() {
         
         LOG_DEBUG("Emotions updated successfully");
     }
+}
+
+void EmotionSystem::update_with_states(const InternalStates* states) {
+    // Сначала рассчитываем эмоции из состояний
+    calculate_emotion_from_states(states);
+    
+    // Затем обновляем затухание в обычном режиме
+    update();
 }
 
 void EmotionSystem::trigger_emotion(const char* emotion_name, float intensity) {
@@ -99,6 +235,7 @@ const char* EmotionSystem::get_emotional_description() const {
 
     static char buffer[128];
     const char* descriptions[] = {
+        "Calm and neutral",
         "Joyful and happy",
         "Apathetic and indifferent",
         "Discontent and upset",
@@ -110,13 +247,17 @@ const char* EmotionSystem::get_emotional_description() const {
         "Excited and energetic",
         "Calm and relaxed",
         "Lonely and sad",
-        "Loving and tender"
+        "Loving and tender",
+        "Hungry and stressed",
+        "Tired and exhausted",
+        "Sick and unwell",
+        "Sad and depressed"
     };
 
     const char* emotion_names[] = {
-        "joy", "apathy", "discontent", "capricious", "anger",
+        "neutral", "joy", "apathy", "discontent", "capricious", "anger",
         "satisfaction", "curiosity", "fear", "excitement", "calm",
-        "loneliness", "love"
+        "loneliness", "love", "hunger_stress", "tired", "sick", "sad"
     };
 
     for (size_t i = 0; i < sizeof(emotion_names)/sizeof(emotion_names[0]); ++i) {

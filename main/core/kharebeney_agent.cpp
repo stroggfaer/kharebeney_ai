@@ -39,8 +39,12 @@ const char* KharebeneyAgent::update() {
     // Обновляем жизненный цикл
     lifecycle_system.update();
 
-    // Обновляем эмоции
-    emotion_system.update();
+    // Обновляем внутренние состояния
+    internal_state.update();
+
+    // Обновляем эмоции с учётом текущих состояний
+    const InternalStates* states = internal_state.get_states();
+    emotion_system.update_with_states(states);
 
     // Обновляем память
     memory_system.update();
@@ -231,24 +235,25 @@ bool KharebeneyAgent::offer_food(const char* food) {
 
     // Food specific effects
     std::string f(food);
+    InternalStates ns = *internal_state.get_states();
+    
     if (f == "tea") {
-        InternalStates ns = *internal_state.get_states();
         ns.happiness = std::min(1.0f, ns.happiness + 0.03f);
-        internal_state.set_states(&ns);
+        ns.energy = std::min(1.0f, ns.energy + 0.05f); // Tea gives small energy
     } else if (f == "kasha" || f == "soup") {
-        InternalStates ns = *internal_state.get_states();
         ns.hunger = std::max(0.0f, ns.hunger - 0.1f); // extra fill
         ns.happiness = std::min(1.0f, ns.happiness + 0.05f);
-        internal_state.set_states(&ns);
+        ns.energy = std::min(1.0f, ns.energy + 0.15f); // Substantial energy from warm food
     } else if (f == "candies" || f == "candy" || f == "конфеты") {
-        InternalStates ns = *internal_state.get_states();
         ns.happiness = std::min(1.0f, ns.happiness + 0.15f);
         ns.health = std::max(0.0f, ns.health - 0.05f); // sweets harm health a bit
         ns.dirty = 1; // sweets may cause 'poop'
-        internal_state.set_states(&ns);
+        ns.energy = std::min(1.0f, ns.energy + 0.10f); // Short energy boost
     }
-
-    LOG_INFO("Food accepted: %s", food);
+    
+    internal_state.set_states(&ns);
+    
+    LOG_INFO("Food accepted: %s (energy increased)", food);
     return true;
 }
 

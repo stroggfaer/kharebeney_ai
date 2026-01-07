@@ -245,6 +245,10 @@ const uint8_t emoji_curious[EMOJI_MRX_HEIGHT][EMOJI_MRX_WIDTH] = {
 static inline const uint8_t* get_emotion_bitmap(const char* name) {
     if (!name) return (const uint8_t*)emoji_neutral;
 
+    // Neutral state (base state - happy and calm)
+    if (strcmp(name, "neutral") == 0)
+        return (const uint8_t*)emoji_neutral;
+
     // Positive / happy emotions
     if (strcmp(name, "joy") == 0 || strcmp(name, "happy") == 0 || strcmp(name, "satisfaction") == 0)
         return (const uint8_t*)emoji_happy;
@@ -291,8 +295,28 @@ static inline const uint8_t* get_emotion_bitmap(const char* name) {
     if (strcmp(name, "calm") == 0 || strcmp(name, "sleepy") == 0)
         return (const uint8_t*)emoji_neutral;
 
+    // Critical states (negative emotions)
+    if (strcmp(name, "tired") == 0)
+        return (const uint8_t*)emoji_sad; // Reuse sad for tired
+    if (strcmp(name, "hunger_stress") == 0)
+        return (const uint8_t*)emoji_sad; // Reuse sad for hungry
+    if (strcmp(name, "sick") == 0)
+        return (const uint8_t*)emoji_fear; // Reuse fear for sick
+
     // Confused -> map to surprised as a temporary fallback until a dedicated sprite exists
     if (strcmp(name, "confused") == 0)
+        return (const uint8_t*)emoji_surprised;
+
+    // Emoji name aliases (for compatibility)
+    if (strcmp(name, "emoji_neutral") == 0)
+        return (const uint8_t*)emoji_neutral;
+    if (strcmp(name, "emoji_happy") == 0)
+        return (const uint8_t*)emoji_happy;
+    if (strcmp(name, "emoji_sad") == 0)
+        return (const uint8_t*)emoji_sad;
+    if (strcmp(name, "emoji_angry") == 0)
+        return (const uint8_t*)emoji_angry;
+    if (strcmp(name, "emoji_surprised") == 0)
         return (const uint8_t*)emoji_surprised;
 
     // default fallback
