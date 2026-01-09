@@ -104,26 +104,12 @@ const char* KharebeneyAgent::decide_enhanced() {
         modified_weights[5] *= 1.4f; // explore
     }
 
-    // Также можно модифицировать состояния на основе параметров промтов
-    InternalStates modified_states = *states;
-    modified_states.hunger += prompt_params.hunger_change;
-    modified_states.happiness += prompt_params.happiness_change;
-    modified_states.health += prompt_params.health_change;
-    modified_states.energy += prompt_params.energy_change;
-    modified_states.social += prompt_params.social_change;
-    modified_states.curiosity += prompt_params.curiosity_change;
-    
-    // Ограничиваем значения состояний в допустимом диапазоне
-    modified_states.hunger = std::max(0.0f, std::min(1.0f, modified_states.hunger));
-    modified_states.happiness = std::max(0.0f, std::min(1.0f, modified_states.happiness));
-    modified_states.health = std::max(0.0f, std::min(1.0f, modified_states.health));
-    modified_states.energy = std::max(0.0f, std::min(1.0f, modified_states.energy));
-    modified_states.social = std::max(0.0f, std::min(1.0f, modified_states.social));
-    modified_states.curiosity = std::max(0.0f, std::min(1.0f, modified_states.curiosity));
+    // Промты влияют ТОЛЬКО на приоритеты действий и режимы, но не изменяют
+    // напрямую текущие значения состояний (чтобы не было резких скачков).
 
-    // Принимаем решение с учетом модифицированных весов и состояний
+    // Принимаем решение с учетом модифицированных весов и текущих состояний
     // Интегрируем EmotionSystem в DecisionEngine для учета интенсивности и веса эмоций
-    return decision_engine.decide((const float*)&modified_states, nullptr, modified_weights,
+    return decision_engine.decide((const float*)states, nullptr, modified_weights,
                                  emotional_state ? emotional_state->name.c_str() : "neutral");
 }
 

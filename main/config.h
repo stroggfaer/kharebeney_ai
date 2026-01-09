@@ -32,6 +32,16 @@
 #define LEARNING_RATE 0.01f
 #define SKILL_DECAY_RATE 0.001f
 
+// --- Параметры decay для состояний (процент в секунду) ---
+// При 0.001/s: с 100% до 0% за ~100 секунд (~1.7 минуты)
+// Это позволяет наблюдать изменения в течение нескольких минут игры
+#define DECAY_HUNGER    0.001f    // Голод уменьшается (медленно, видимый прогресс)
+#define DECAY_HAPPINESS 0.0005f   // Счастье снижается
+#define DECAY_HEALTH    0.0001f   // Здоровье снижается (очень медленно)
+#define DECAY_ENERGY    0.0005f   // Энергия снижается
+#define DECAY_SOCIAL    0.0003f   // Социальность снижается
+#define DECAY_CURIOSITY 0.0005f   // Любопытство снижается
+
 // --- Настройки Q-learning ---
 #define Q_LEARNING_RATE 0.1f
 #define Q_DISCOUNT_FACTOR 0.9f

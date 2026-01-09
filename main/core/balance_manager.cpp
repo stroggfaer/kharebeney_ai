@@ -99,7 +99,8 @@ float BalanceManager::get_action_priority(const char* action, const float* state
     float base_priority = 0.5f;
 
     // Приоритет на основе состояний
-    if (strcmp(action, "feed") == 0 && states[0] > 0.7f) { // hunger
+    // states[0] = hunger (1.0 = не голоден, 0.0 = голодный, поэтому при голоде < 0.3 даем приоритет)
+    if (strcmp(action, "feed") == 0 && states[0] < 0.3f) { // hunger - инвертирована
         base_priority += 0.3f;
     } else if (strcmp(action, "heal") == 0 && states[1] < 0.4f) { // health
         base_priority += 0.3f;

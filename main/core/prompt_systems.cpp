@@ -122,10 +122,13 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
     std::transform(content_str.begin(), content_str.end(), content_str.begin(), ::tolower);
     
     // Парсинг ключевых слов для определения параметров
-    // Обработка параметрических промтов
+    // ВНИМАНИЕ: изменения состояний теперь только через action_effects в internal_state.cpp
+    // Промты влияют только на приоритеты действий и режимы, НЕ на прямые значения состояний
     if (content_str.find("smart") != std::string::npos) {
-        params.happiness_change = 0.1f;
-        params.curiosity_change = 0.2f;
+        // params.happiness_change = 0.1f;  // УБРАНО - иначе счастье не падает
+        // params.curiosity_change = 0.2f;  // УБРАНО - иначе любопытство не падает
+        params.action_priority[1] = 1.2f; // play
+        params.action_priority[5] = 1.3f; // explore
     }
     
     if (content_str.find("efficient") != std::string::npos) {
@@ -185,8 +188,8 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
         
         // Увеличиваем приоритет исследовательских действий
         params.action_priority[5] = 2.0f; // explore
-        params.curiosity_change = 0.3f;   // Увеличиваем любопытство
-        params.happiness_change = 0.1f;   // Увеличиваем счастье
+        // params.curiosity_change = 0.3f;   // УБРАНО - иначе любопытство не падает
+        // params.happiness_change = 0.1f;   // УБРАНО - иначе счастье не падает
     }
     
     if (content_str.find("play") != std::string::npos ||
@@ -196,8 +199,8 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
         
         // Увеличиваем приоритет игровых действий
         params.action_priority[1] = 1.8f; // play
-        params.happiness_change = 0.3f;   // Увеличиваем счастье
-        params.energy_change = -0.1f;     // Уменьшаем энергию (пока не используется)
+        // params.happiness_change = 0.3f;   // УБРАНО - иначе счастье не падает
+        // params.energy_change = -0.1f;     // УБРАНО - используется только в action_effects
     }
     
     if (content_str.find("rest") != std::string::npos ||
@@ -207,8 +210,8 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
         
         // Увеличиваем приоритет отдыха
         params.action_priority[3] = 1.7f; // rest
-        params.energy_change = 0.3f;      // Увеличиваем энергию
-        params.happiness_change = 0.1f;   // Увеличиваем счастье
+        // params.energy_change = 0.3f;      // УБРАНО - используется в action_effects
+        // params.happiness_change = 0.1f;   // УБРАНО - иначе счастье не падает
     }
     
     if (content_str.find("cautious") != std::string::npos ||
@@ -218,8 +221,8 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
         
         // Увеличиваем приоритет заботы о здоровье
         params.action_priority[2] = 1.6f; // heal
-        params.health_change = 0.2f;      // Увеличиваем здоровье
-        params.happiness_change = 0.05f;  // Увеличиваем счастье
+        // params.health_change = 0.2f;      // УБРАНО - используется в action_effects
+        // params.happiness_change = 0.05f;  // УБРАНО - иначе счастье не падает
     }
     
     if (content_str.find("learn") != std::string::npos ||
@@ -241,13 +244,13 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
     
     if (content_str.find("poop") != std::string::npos) {
         params.action_priority[0] = 1.8f; // feed (для очистки)
-        params.happiness_change = 0.2f;   // Увеличиваем счастье
-        params.health_change = 0.1f;      // Увеличиваем здоровье
+        // params.happiness_change = 0.2f;   // УБРАНО
+        // params.health_change = 0.1f;      // УБРАНО
     }
     
     if (content_str.find("clear") != std::string::npos) {
-        params.happiness_change = 0.3f;   // Увеличиваем счастье
-        params.health_change = 0.2f;      // Увеличиваем здоровье
+        // params.happiness_change = 0.3f;   // УБРАНО
+        // params.health_change = 0.2f;      // УБРАНО
     }
     
     if (content_str.find("heal") != std::string::npos) {
@@ -273,12 +276,12 @@ PromptParams PromptSystems::parse_prompt_parameters(const char* content) const {
     if (content_str.find("day") != std::string::npos) {
         params.action_priority[1] = 1.5f; // play
         params.action_priority[5] = 1.5f; // explore
-        params.happiness_change = 0.2f;   // Увеличиваем счастье
+        // params.happiness_change = 0.2f;   // УБРАНО
     }
     
     if (content_str.find("night") != std::string::npos) {
         params.action_priority[3] = 1.8f; // rest
-        params.energy_change = 0.4f;      // Увеличиваем энергию
+        // params.energy_change = 0.4f;      // УБРАНО - используется в action_effects
     }
     
     // Парсинг числовых параметров

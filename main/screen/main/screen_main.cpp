@@ -11,11 +11,15 @@
 #include "freertos/task.h"
 #include "../lib/typewriter_manager.h"
 #include "../lib/dictionary_text.h"
+#include "../core/simple_logger.h"
 
 extern KharebeneyAgent* agent;
 
 // Track message changes for typewriter
 static const char* last_msg = nullptr;
+// Track last emotion to avoid log spam
+static const char* last_emotion = nullptr;
+static float last_emotion_intensity = -1.0f; 
 
 void draw_screen_main(SSD1306_t* oled) {
     clear_screen_center(oled);
@@ -29,11 +33,23 @@ void draw_screen_main(SSD1306_t* oled) {
         const InternalStates* states = agent->get_internal_states();
         const Emotion* em = agent->get_emotional_state();
         const char* ename = em ? em->name.c_str() : "neutral";
-        
+
+        // Debug log: log emotion and key states when emotion or intensity changes
+        if (em) {
+            float diff = em->intensity - last_emotion_intensity;
+            if (!last_emotion || strcmp(ename, last_emotion) != 0 || diff > 0.01f || diff < -0.01f) {
+                LOG_DEBUG("Screen emotion update: emotion=%s, intensity=%.2f, hunger=%.2f, energy=%.2f, happiness=%.2f, health=%.2f, social=%.2f, curiosity=%.2f",
+                          ename, em->intensity, states->hunger, states->energy, states->happiness, states->health, states->social, states->curiosity);
+                last_emotion = ename;
+                last_emotion_intensity = em->intensity;
+            }
+        }
+
         // Priority 1: Critical needs (most urgent)
         if (states->dirty) {
             msg = dict_get("need_clean"); // "Please clean"
-        } else if (states->hunger > 0.8f) {
+        } else if (states->hunger < 0.2f) {
+            // Hunger инвертирована: 1.0 = не голоден, 0.0 = голодный
             msg = dict_get("need_feed"); // "Feed me"
         } else if (states->health < 0.3f) {
             msg = dict_get("need_heal"); // "I'm sick"
@@ -53,7 +69,7 @@ void draw_screen_main(SSD1306_t* oled) {
             wellbeing += states->happiness * 0.25f;
             wellbeing += states->health * 0.25f;
             wellbeing += states->energy * 0.20f;
-            wellbeing += (1.0f - states->hunger) * 0.15f;
+            wellbeing += states->hunger * 0.15f;  // Hunger уже в правильной шкале (1.0 = хорошо)
             wellbeing += states->social * 0.10f;
             wellbeing += states->curiosity * 0.05f;
             

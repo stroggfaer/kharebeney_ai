@@ -122,14 +122,14 @@ int DecisionEngine::select_action(const float* states, bool* is_exploration) con
 }
 
 const char* DecisionEngine::decide(const float* states, const float* sensor_data,
-                                  const float* weights, const char* emotional_state) {
+                                   const float* weights, const char* emotional_state) {
     // Массив названий действий
     const char* actions[] = {"feed", "play", "heal", "rest", "socialize", "explore", "wait"};
     
     // Определяем индекс действия на основе весов и состояний
     float rand_val = (float)rand() / RAND_MAX;
-    bool is_exploration = (rand_val < exploration_rate);
-
+    bool is_exploration = (rand_val < exploration_rate * 0.5f); // Умеренное уменьшение вероятности случайных действий
+    
     if (is_exploration) {
         // Случайное действие (исследование)
         return actions[rand() % 7];
@@ -182,7 +182,7 @@ const char* DecisionEngine::decide(const float* states, const float* sensor_data
                 best_action = a;
             }
         }
-
+        
         // Возвращаем строку действия по индексу
         return actions[best_action];
     }
