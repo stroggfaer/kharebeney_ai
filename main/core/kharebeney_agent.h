@@ -28,6 +28,7 @@ private:
     const char* current_action;
     uint32_t last_update_time;
     uint32_t save_interval;
+    uint32_t last_feed_time_ms;
 
     static const char* TAG;
 

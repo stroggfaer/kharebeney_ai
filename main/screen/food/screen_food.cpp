@@ -59,6 +59,7 @@ void handle_screen_food_input(char button) {
         show_result = true;
         last_result_ok = ok;
         result_shown_since = esp_timer_get_time() / 1000;
+        ESP_LOGI("FOOD", "offer_food called for %s → accepted=%d", f, ok);
     }
 }
 

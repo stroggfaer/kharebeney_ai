@@ -13,7 +13,8 @@ KharebeneyAgent::KharebeneyAgent() :
     step_count(0),
     current_action(nullptr),
     last_update_time(esp_timer_get_time() / 100),
-    save_interval(SAVE_INTERVAL)
+    save_interval(SAVE_INTERVAL),
+    last_feed_time_ms(0)
 {
     // Инициализируем систему логирования
     simple_logger_init(LOG_LEVEL_INFO);
@@ -54,9 +55,18 @@ const char* KharebeneyAgent::update() {
     current_action = action;
     LOG_DEBUG("Agent decided action: %s", action);
 
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем состояние перед действием
+    LOG_DEBUG("BEFORE ACTION: hunger=%.3f, energy=%.3f, health=%.3f, happiness=%.3f",
+              states->hunger, states->energy, states->health, states->happiness);
+
     // Выполняем действие
     act_enhanced(action);
     LOG_DEBUG("Agent performed action: %s", action);
+
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем состояние после действия
+    const InternalStates* post_states = internal_state.get_states();
+    LOG_DEBUG("AFTER ACTION: hunger=%.3f, energy=%.3f, health=%.3f, happiness=%.3f",
+              post_states->hunger, post_states->energy, post_states->health, post_states->happiness);
 
     // Управление памятью
     if (step_count % 10 == 0) {
@@ -104,13 +114,33 @@ const char* KharebeneyAgent::decide_enhanced() {
         modified_weights[5] *= 1.4f; // explore
     }
 
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем веса действий
+    LOG_DEBUG("DECISION: hunger=%.3f, energy=%.3f, health=%.3f, happiness=%.3f, social=%.3f, curiosity=%.3f",
+              states->hunger, states->energy, states->health, states->happiness, states->social, states->curiosity);
+    LOG_DEBUG("DECISION: emotion=%s (intensity=%.2f)",
+              emotional_state ? emotional_state->name.c_str() : "neutral",
+              emotional_state ? emotional_state->intensity : 0.0f);
+    LOG_DEBUG("DECISION: weights: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f, wait=%.2f",
+              modified_weights[0], modified_weights[1], modified_weights[2], modified_weights[3],
+              modified_weights[4], modified_weights[5], modified_weights[6]);
+
     // Промты влияют ТОЛЬКО на приоритеты действий и режимы, но не изменяют
     // напрямую текущие значения состояний (чтобы не было резких скачков).
 
     // Принимаем решение с учетом модифицированных весов и текущих состояний
     // Интегрируем EmotionSystem в DecisionEngine для учета интенсивности и веса эмоций
-    return decision_engine.decide((const float*)states, nullptr, modified_weights,
-                                 emotional_state ? emotional_state->name.c_str() : "neutral");
+    const char* action = decision_engine.decide((const float*)states, nullptr, modified_weights,
+                                               emotional_state ? emotional_state->name.c_str() : "neutral");
+
+    LOG_DEBUG("DECISION: selected action=%s", action);
+
+    // Предотвращаем автоматическое выполнение feed - только вручную пользователем
+    if (strcmp(action, "feed") == 0) {
+        LOG_DEBUG("Feed action replaced with rest - manual only");
+        action = "rest";
+    }
+
+    return action;
 }
 
 void KharebeneyAgent::act_enhanced(const char* action) {
@@ -208,38 +238,91 @@ void KharebeneyAgent::handle_user_input(const char* command) {
 
 bool KharebeneyAgent::offer_food(const char* food) {
     if (!food) return false;
-    const InternalStates* s = internal_state.get_states();
 
-    // Refuse if not hungry
-    if (s->hunger < 0.2f) {
-        LOG_INFO("Offer food '%s' refused: not hungry (hunger=%.2f)", food, s->hunger);
+    uint32_t current_time_ms = esp_timer_get_time() / 1000;
+    if (last_feed_time_ms != 0 && current_time_ms - last_feed_time_ms < 5000) {
+        LOG_INFO("Offer food '%s' refused: cooldown active (last feed %u ms ago)", food, current_time_ms - last_feed_time_ms);
         return false;
     }
 
-    // Accept - perform feed action
+    const InternalStates* s = internal_state.get_states();
+
+    // Refuse if already full (hunger >= 95% = 0.95)
+    // Hunger: 1.0 = сыт, 0.0 = голодный
+    if (s->hunger >= 0.95f) {
+        LOG_INFO("Offer food '%s' refused: already full (hunger=%.2f)", food, s->hunger);
+        return false;
+    }
+
+    // Store initial values for comparison
+    float initial_hunger = s->hunger;
+    float initial_energy = s->energy;
+
+    // Accept - perform feed action (базовое кормление: +10% hunger, +10% energy)
+    ESP_LOGD(TAG, "FOOD OFFER: Starting feed action for food='%s', initial hunger=%.3f", food, initial_hunger);
     internal_state.perform_action("feed");
 
-    // Food specific effects
-    std::string f(food);
+    // Get the state after feed action
     InternalStates ns = *internal_state.get_states();
+    
+    // Store the values after feed action to track changes
+    float after_feed_hunger = ns.hunger;
+    float after_feed_energy = ns.energy;
+    
+    ESP_LOGD(TAG, "FOOD OFFER: After feed action, hunger=%.3f->%.3f (%+.3f), energy=%.3f->%.3f (%+.3f)",
+             initial_hunger, after_feed_hunger, after_feed_hunger - initial_hunger,
+             initial_energy, after_feed_energy, after_feed_energy - initial_energy);
+    
+    // Food specific effects (дополнительные эффекты от разных видов еды)
+    // НЕ увеличиваем energy напрямую - это делается через perform_action("feed")
+    // Только изменяем happiness, health и dirty для разных видов еды
+    std::string f(food);
     
     if (f == "tea") {
         ns.happiness = std::min(1.0f, ns.happiness + 0.03f);
-        ns.energy = std::min(1.0f, ns.energy + 0.05f); // Tea gives small energy
+        // Energy уже увеличена через perform_action("feed")
     } else if (f == "kasha" || f == "soup") {
-        ns.hunger = std::max(0.0f, ns.hunger - 0.1f); // extra fill
+        // Теплая еда дает дополнительное насыщение, но теперь ограничиваем это изменение
+        // для предотвращения аномального поведения системы
+        float hunger_increase = 0.1f;  // 10% увеличение
+        
+        // Убедимся, что мы не увеличиваем hunger больше, чем положено
+        // и контролируем, чтобы не было аномального увеличения
+        ns.hunger = std::min(1.0f, ns.hunger + hunger_increase);
+        
+        // Также добавим дополнительную проверку: если начальный hunger был низким,
+        // то ограничим максимальное значение, чтобы избежать резких скачков
+        if (initial_hunger < 0.2f) {
+            // Если питомец был голоден, ограничиваем максимальный hunger после еды
+            ns.hunger = std::min(ns.hunger, std::min(0.5f, initial_hunger + 0.3f));
+        }
+        
         ns.happiness = std::min(1.0f, ns.happiness + 0.05f);
-        ns.energy = std::min(1.0f, ns.energy + 0.15f); // Substantial energy from warm food
+        // Energy уже увеличена через perform_action("feed")
     } else if (f == "candies" || f == "candy" || f == "конфеты") {
         ns.happiness = std::min(1.0f, ns.happiness + 0.15f);
         ns.health = std::max(0.0f, ns.health - 0.05f); // sweets harm health a bit
         ns.dirty = 1; // sweets may cause 'poop'
-        ns.energy = std::min(1.0f, ns.energy + 0.10f); // Short energy boost
+        // Energy уже увеличена через perform_action("feed")
     }
     
-    internal_state.set_states(&ns);
+    // Additional validation to prevent anomalous increases
+    if (ns.hunger < after_feed_hunger) {
+        // This should never happen, but just in case
+        ESP_LOGW(TAG, "WARNING: Final hunger (%.3f) is less than after-feed hunger (%.3f)",
+                 ns.hunger, after_feed_hunger);
+        ns.hunger = after_feed_hunger;
+    }
     
-    LOG_INFO("Food accepted: %s (energy increased)", food);
+    // Log the changes for debugging
+    ESP_LOGD(TAG, "FOOD OFFER: food='%s', initial hunger=%.3f, after-feed hunger=%.3f, final hunger=%.3f",
+             food, initial_hunger, after_feed_hunger, ns.hunger);
+    
+    internal_state.set_states(&ns);
+
+    last_feed_time_ms = current_time_ms;
+
+    LOG_INFO("Food accepted: %s (hunger and energy increased)", food);
     return true;
 }
 

@@ -53,6 +53,19 @@ DecisionEngine::DecisionEngine() : learning_rate(0.1f), discount_factor(0.9f), e
 void DecisionEngine::update_q_table(int action_idx, float reward, const float* prev_states, const float* curr_states) {
     if (action_idx < 0 || action_idx >= 7) return;
 
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем начальные параметры обновления Q-таблицы
+    const char* actions[] = {"feed", "play", "heal", "rest", "socialize", "explore", "wait"};
+    LOG_DEBUG("Q-TABLE UPDATE: action=%s, reward=%.2f", actions[action_idx], reward);
+    
+    if (prev_states) {
+        LOG_DEBUG("Q-TABLE UPDATE: prev_states: hunger=%.3f, happiness=%.3f, health=%.3f, energy=%.3f, social=%.3f, curiosity=%.3f",
+                  prev_states[0], prev_states[1], prev_states[2], prev_states[3], prev_states[4], prev_states[5]);
+    }
+    if (curr_states) {
+        LOG_DEBUG("Q-TABLE UPDATE: curr_states: hunger=%.3f, happiness=%.3f, health=%.3f, energy=%.3f, social=%.3f, curiosity=%.3f",
+                  curr_states[0], curr_states[1], curr_states[2], curr_states[3], curr_states[4], curr_states[5]);
+    }
+
     // Обновление Q-значения по формуле Q-learning
     float max_next_q = 0.0f;
     for (int a = 0; a < 7; a++) {
@@ -75,12 +88,21 @@ void DecisionEngine::update_q_table(int action_idx, float reward, const float* p
     current_q /= 6.0f;
     float td_error = td_target - current_q;
 
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем параметры Q-learning
+    LOG_DEBUG("Q-TABLE UPDATE: td_target=%.3f, current_q=%.3f, td_error=%.3f", td_target, current_q, td_error);
+
     // Обновляем Q-значения для всех состояний
     for (int s = 0; s < 6; s++) {
+        float old_q = q_table[action_idx][s];
         q_table[action_idx][s] += learning_rate * td_error;
         // Ограничиваем значения в диапазоне [0, 1]
         if (q_table[action_idx][s] < 0.0f) q_table[action_idx][s] = 0.0f;
         if (q_table[action_idx][s] > 1.0f) q_table[action_idx][s] = 1.0f;
+        
+        // ДОБАВЛЕННЫЙ ЛОГ: логируем изменения Q-значений
+        if (fabsf(q_table[action_idx][s] - old_q) > 0.01f) {
+            LOG_DEBUG("Q-TABLE UPDATE: Q[%s][%d] changed from %.3f to %.3f", actions[action_idx], s, old_q, q_table[action_idx][s]);
+        }
     }
 
     // Обновляем веса действий на основе Q-таблицы
@@ -89,7 +111,18 @@ void DecisionEngine::update_q_table(int action_idx, float reward, const float* p
         avg_q_value += q_table[action_idx][s];
     }
     avg_q_value /= 6.0f;
+    
+    // ДОБАВЛЕННОЕ ОГРАНИЧЕНИЕ: предотвращаем неконтролируемый рост весов действий
+    const float MAX_WEIGHT = 2.0f;
+    if (avg_q_value > MAX_WEIGHT) {
+        avg_q_value = MAX_WEIGHT;
+        LOG_DEBUG("Q-TABLE UPDATE: Weight[%s] limited to %.3f", actions[action_idx], MAX_WEIGHT);
+    }
+    
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем изменение веса действия
+    float old_weight = action_weights[action_idx];
     action_weights[action_idx] = avg_q_value;
+    LOG_DEBUG("Q-TABLE UPDATE: Weight[%s] changed from %.3f to %.3f", actions[action_idx], old_weight, action_weights[action_idx]);
 }
 
 int DecisionEngine::select_action(const float* states, bool* is_exploration) const {
@@ -130,43 +163,88 @@ const char* DecisionEngine::decide(const float* states, const float* sensor_data
     float rand_val = (float)rand() / RAND_MAX;
     bool is_exploration = (rand_val < exploration_rate * 0.5f); // Умеренное уменьшение вероятности случайных действий
     
+    // ДОБАВЛЕННЫЙ ЛОГ: логируем начальные параметры решения
+    LOG_DEBUG("DECISION ENGINE: emotional_state=%s, exploration_rate=%.2f, rand_val=%.2f, is_exploration=%d",
+              emotional_state ? emotional_state : "none", exploration_rate, rand_val, is_exploration);
+    
     if (is_exploration) {
         // Случайное действие (исследование)
-        return actions[rand() % 7];
+        int random_action = rand() % 7;
+        LOG_DEBUG("DECISION ENGINE: EXPLORATION - random action=%s", actions[random_action]);
+        return actions[random_action];
     } else {
         // Наилучшее действие на основе весов и текущих состояний
         int best_action = 0;
         float best_value = -1.0f;
         
+        // ДОБАВЛЕННЫЙ ЛОГ: логируем начальные веса
+        LOG_DEBUG("DECISION ENGINE: Initial weights: feed=%.2f, play=%.2f, heal=%.2f, rest=%.2f, socialize=%.2f, explore=%.2f, wait=%.2f",
+                  weights[0], weights[1], weights[2], weights[3], weights[4], weights[5], weights[6]);
+        
         for (int a = 0; a < 7; a++) {
             // Базовая ценность действия - комбинация веса и влияния эмоций
             float action_value = weights[a];
             
+            // ДОБАВЛЕННЫЙ ЛОГ: логируем начальное значение для каждого действия
+            LOG_DEBUG("DECISION ENGINE: Action %s - base value=%.2f", actions[a], action_value);
+            
             // Учитываем влияние эмоционального состояния
             if (emotional_state) {
                 if (strcmp(emotional_state, "joy") == 0 || strcmp(emotional_state, "excitement") == 0) {
-                    if (a == 1 || a == 5) action_value *= 1.2f; // play, explore
+                    if (a == 1 || a == 5) {
+                        action_value *= 1.2f; // play, explore
+                        LOG_DEBUG("DECISION ENGINE: Action %s - increased by joy/excitement to %.2f", actions[a], action_value);
+                    }
                 } else if (strcmp(emotional_state, "anger") == 0) {
-                    if (a == 2) action_value *= 1.2f; // heal
+                    if (a == 2) {
+                        action_value *= 1.2f; // heal
+                        LOG_DEBUG("DECISION ENGINE: Action %s - increased by anger to %.2f", actions[a], action_value);
+                    }
                 } else if (strcmp(emotional_state, "fear") == 0) {
-                    if (a == 2 || a == 3) action_value *= 1.2f; // heal, rest
+                    if (a == 2 || a == 3) {
+                        action_value *= 1.2f; // heal, rest
+                        LOG_DEBUG("DECISION ENGINE: Action %s - increased by fear to %.2f", actions[a], action_value);
+                    }
                 } else if (strcmp(emotional_state, "loneliness") == 0) {
-                    if (a == 4) action_value *= 1.5f; // socialize
+                    if (a == 4) {
+                        action_value *= 1.5f; // socialize
+                        LOG_DEBUG("DECISION ENGINE: Action %s - increased by loneliness to %.2f", actions[a], action_value);
+                    }
                 }
             }
             
             // Учитываем текущие состояния
             if (states) {
-                // Если голод высокий, увеличиваем приоритет кормления
-                if (a == 0 && states[0] > 0.7f) action_value *= 1.5f; // feed
+                // Если голод низкий, увеличиваем приоритет кормления (но агент не выполняет автоматически)
+                if (a == 0 && states[0] < 0.3f) {
+                    action_value *= 1.5f; // feed if hungry
+                    LOG_DEBUG("DECISION ENGINE: Action %s - increased by hunger (hunger=%.2f) to %.2f",
+                              actions[a], states[0], action_value);
+                }
                 // Если здоровье низкое, увеличиваем приоритет исцеления
-                if (a == 2 && states[2] < 0.3f) action_value *= 1.5f; // heal
+                if (a == 2 && states[2] < 0.3f) {
+                    action_value *= 1.5f; // heal
+                    LOG_DEBUG("DECISION ENGINE: Action %s - increased by low health (health=%.2f) to %.2f",
+                              actions[a], states[2], action_value);
+                }
                 // Если энергия низкая, увеличиваем приоритет отдыха
-                if (a == 3 && states[3] < 0.3f) action_value *= 1.4f; // rest
+                if (a == 3 && states[3] < 0.3f) {
+                    action_value *= 1.4f; // rest
+                    LOG_DEBUG("DECISION ENGINE: Action %s - increased by low energy (energy=%.2f) to %.2f",
+                              actions[a], states[3], action_value);
+                }
                 // Если социальность низкая, увеличиваем приоритет общения
-                if (a == 4 && states[4] < 0.3f) action_value *= 1.3f; // socialize
+                if (a == 4 && states[4] < 0.3f) {
+                    action_value *= 1.3f; // socialize
+                    LOG_DEBUG("DECISION ENGINE: Action %s - increased by low social (social=%.2f) to %.2f",
+                              actions[a], states[4], action_value);
+                }
                 // Если любопытство высокое, увеличиваем приоритет исследования
-                if (a == 5 && states[5] > 0.7f) action_value *= 1.2f; // explore
+                if (a == 5 && states[5] > 0.7f) {
+                    action_value *= 1.2f; // explore
+                    LOG_DEBUG("DECISION ENGINE: Action %s - increased by high curiosity (curiosity=%.2f) to %.2f",
+                              actions[a], states[5], action_value);
+                }
             }
             
             // ВАЖНО: Учитываем, что веса действий могут быть уже модифицированы
@@ -175,13 +253,26 @@ const char* DecisionEngine::decide(const float* states, const float* sensor_data
             if (weights[a] > 1.0f) {
                 // Если вес действия выше базового, увеличиваем его влияние
                 action_value *= 1.1f; // Увеличиваем влияние модифицированных весов
+                LOG_DEBUG("DECISION ENGINE: Action %s - increased by modified weight (weight=%.2f) to %.2f",
+                          actions[a], weights[a], action_value);
+            }
+            
+            // ДОБАВЛЕННОЕ ОГРАНИЧЕНИЕ: предотвращаем неконтролируемый рост весов
+            const float MAX_ACTION_VALUE = 3.0f;
+            if (action_value > MAX_ACTION_VALUE) {
+                action_value = MAX_ACTION_VALUE;
+                LOG_DEBUG("DECISION ENGINE: Action %s - value limited to %.2f", actions[a], MAX_ACTION_VALUE);
             }
             
             if (action_value > best_value) {
                 best_value = action_value;
                 best_action = a;
+                LOG_DEBUG("DECISION ENGINE: Action %s - new best value=%.2f", actions[a], best_value);
             }
         }
+        
+        // ДОБАВЛЕННЫЙ ЛОГ: логируем финальное решение
+        LOG_DEBUG("DECISION ENGINE: FINAL DECISION - action=%s, value=%.2f", actions[best_action], best_value);
         
         // Возвращаем строку действия по индексу
         return actions[best_action];

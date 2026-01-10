@@ -1,3 +1,5 @@
+// main/core/internal_state.cpp (исправленный)
+
 #include <string>
 #include "internal_state.h"
 #include <esp_timer.h>
@@ -8,47 +10,34 @@
 const char* InternalState::TAG = "InternalState";
 
 InternalState::InternalState() {
-    // Инициализация состояний
-    // По умолчанию считаем персонажа "свежим": полный голос и с максимальными ресурсами
-    // Масштаб: 1.0 = максимум, 0.0 = минимум для всех параметров
-    states.hunger = 1.0f;       // 1.0 = не голоден, 0.0 = сильно голоден (инвертированная шкала)
-    states.happiness = 1.0f;    // Начальное счастье = максимум
-    states.health = 1.0f;       // Начальное здоровье = максимум
-    states.energy = 1.0f;       // Начальная энергия = максимум
-    states.social = 1.0f;       // Начальная социальность = максимум
-    states.curiosity = 1.0f;    // Начальное любопытство = максимум
+    states.hunger = 1.0f;
+    states.happiness = 1.0f;
+    states.health = 1.0f;
+    states.energy = 1.0f;
+    states.social = 1.0f;
+    states.curiosity = 1.0f;
     states.level = 1;
     states.age = 0;
     states.time = 0;
 
-    // Скорости затухания (используем константы из config.h)
-    decay_rates[0] = DECAY_HUNGER;     // hunger (уменьшается со временем, от 1.0 к 0.0)
-    decay_rates[1] = DECAY_HAPPINESS;  // happiness (не используется: зависит от energy)
-    decay_rates[2] = DECAY_HEALTH;     // health (не используется: зависит от energy)
-    decay_rates[3] = DECAY_ENERGY;     // energy (не используется: зависит от hunger)
-    decay_rates[4] = DECAY_SOCIAL;     // social (не используется: зависит от health/happiness)
-    decay_rates[5] = DECAY_CURIOSITY;  // curiosity (не используется: зависит от health/happiness)
+    decay_rates[0] = DECAY_HUNGER;
+    decay_rates[1] = DECAY_HAPPINESS;
+    decay_rates[2] = DECAY_HEALTH;
+    decay_rates[3] = DECAY_ENERGY;
+    decay_rates[4] = DECAY_SOCIAL;
+    decay_rates[5] = DECAY_CURIOSITY;
 
-    // Эффекты действий — в масштабе где 1.0 = максимум, 0.0 = минимум
-    // feed: УВЕЛИЧИВАЕТ Hunger (к 1.0 = насыщение) и Energy (восстановление от еды)
-    action_effects[0] = {0.40f, 0.10f, 0.05f, 0.20f, 0.0f, 0.0f};  // Увеличены все показатели
-    // play: уменьшает энергию, увеличивает счастье, социальность, любопытство
-    action_effects[1] = {0.0f, 0.08f, 0.0f, -0.06f, 0.05f, 0.05f};
-    // heal: восстанавливает здоровье, немного энергию
-    action_effects[2] = {0.0f, 0.0f, 0.15f, 0.03f, 0.0f, 0.0f};
-    // rest: конвертирует Hunger → Energy (логика в perform_action), даёт немного счастья/здоровья
-    action_effects[3] = {0.0f, 0.02f, 0.03f, 0.0f, 0.0f, 0.0f};  // Energy=0 т.к. конвертируется из Hunger
-    // socialize: уменьшает энергию, увеличивает счастье и социальность
-    action_effects[4] = {0.0f, 0.08f, 0.0f, -0.03f, 0.12f, 0.0f};
-    // explore: уменьшает энергию, увеличивает любопытство
-    action_effects[5] = {0.0f, 0.05f, 0.0f, -0.06f, 0.0f, 0.08f};
-    // wait: минимальная потеря энергии
-    action_effects[6] = {0.0f, 0.0f, 0.0f, -0.01f, 0.0f, 0.0f};
+    // Уменьшил прямой прирост энергии от feed до 0.08 (чтобы больше зависело от rest)
+    action_effects[0] = {0.10f, 0.0f, 0.0f, 0.08f, 0.0f, 0.0f};  // feed
+    action_effects[1] = {0.0f, 0.08f, 0.0f, -0.06f, 0.05f, 0.05f}; // play
+    action_effects[2] = {0.0f, 0.0f, 0.15f, 0.0f, 0.0f, 0.0f};    // heal
+    action_effects[3] = {0.0f, 0.02f, 0.03f, 0.0f, 0.0f, 0.0f};    // rest
+    action_effects[4] = {0.0f, 0.08f, 0.0f, -0.03f, 0.12f, 0.0f};  // socialize
+    action_effects[5] = {0.0f, 0.05f, 0.0f, -0.06f, 0.0f, 0.08f};  // explore
+    action_effects[6] = {0.0f, 0.0f, 0.0f, -0.01f, 0.0f, 0.0f};    // wait
 
     last_update_time = esp_timer_get_time() / 1000;
     update_interval = STATE_UPDATE_INTERVAL_MS;
-
-    // printf("InternalState initialized\n");
 }
 
 void InternalState::update() {
@@ -58,88 +47,78 @@ void InternalState::update() {
     if (time_delta >= update_interval) {
         float seconds = time_delta / 1000.0f;
 
-        // ===== ПРИЧИННО-СЛЕДСТВЕННАЯ ЦЕПОЧКА (БИОЛОГИЧЕСКАЯ МОДЕЛЬ) =====
-        
-        // 1️⃣ HUNGER — базовый источник энергии
-        // Hunger уменьшается со временем (от 1.0 = сыт → 0.0 = голодный)
-        // Увеличивается только действием "feed"
-        states.hunger = std::max(0.0f, states.hunger - decay_rates[0] * seconds);
+        float old_hunger = states.hunger;
+        float old_energy = states.energy;
+        float old_health = states.health;
+        float old_happiness = states.happiness;
 
-        // 2️⃣ ENERGY — СТРОГО зависит от Hunger (КЛЮЧЕВАЯ ЛОГИКА)
-        // Пороги:
-        //   Hunger >= 0.6f (60%+): достаточно энергии от пищи, Energy НЕ падает от голода
-        //   0.3f <= Hunger < 0.6f (30-60%): умеренный голод, Energy медленно падает
-        //   Hunger < 0.3f (< 30%): сильный голод, Energy быстро падает
-        
-        if (states.hunger >= 0.6f) {
-            // ✅ Достаточно еды: Energy стабильна (не падает от голода)
-            // Energy может изменяться только от действий (explore, play) и rest
-            // (ничего не делаем — decay от actions/rest обрабатывается через perform_action)
-        } 
-        else if (states.hunger >= 0.3f) {
-            // ⚠️ Умеренный голод (30-60%)
-            // Energy медленно падает в зависимости от интенсивности голода
-            float hunger_deficit = (0.6f - states.hunger);  // 0.0 - 0.3
-            float energy_loss = hunger_deficit * 0.02f * seconds;  // 0% - 0.6% энергии в секунду
-            states.energy = std::max(0.0f, states.energy - energy_loss);
-        } 
-        else {
-            // 🔴 Сильный голод (< 30%)
-            // Energy быстро падает
-            float hunger_deficit = (0.3f - states.hunger);  // 0.0 - 0.3
-            float energy_loss = hunger_deficit * 0.05f * seconds;  // 0% - 1.5% энергии в секунду
-            states.energy = std::max(0.0f, states.energy - energy_loss);
+        // 1. Hunger — всегда уменьшается
+        float hunger_decay = decay_rates[0] * seconds;
+        states.hunger = std::max(0.0f, states.hunger - hunger_decay);
+
+        // 2. Energy — Зависит ТОЛЬКО от Hunger (никакого базового decay!)
+        // Убрано base_energy_decay — энергия не тратится "просто так"
+        if (states.hunger < 0.2f) {
+            // Критический голод — очень быстро падает энергия
+            float deficit = (0.2f - states.hunger) * 0.20f * seconds;  // Усилено
+            states.energy = std::max(0.0f, states.energy - deficit);
+        } else if (states.hunger < 0.4f) {
+            // Сильный голод
+            float deficit = (0.4f - states.hunger) * 0.10f * seconds;
+            states.energy = std::max(0.0f, states.energy - deficit);
+        } else if (states.hunger < 0.7f) {
+            // Лёгкий голод
+            float deficit = (0.7f - states.hunger) * 0.03f * seconds;
+            states.energy = std::max(0.0f, states.energy - deficit);
+        }
+        // Если Hunger >= 0.7 — энергия НЕ падает (кроме активных действий)
+
+        // 3. Health и Happiness — деградация при низкой Energy
+        if (states.energy <= 0.0f) {
+            float rate = 0.25f * seconds;  // Усилено для заметности
+            states.health = std::max(0.0f, states.health - rate);
+            states.happiness = std::max(0.0f, states.happiness - rate);
+        } else if (states.energy < 0.2f) {
+            float deficit = (0.2f - states.energy);
+            float rate = deficit * 0.18f * seconds;  // Усилено
+            states.health = std::max(0.0f, states.health - rate);
+            states.happiness = std::max(0.0f, states.happiness - rate);
+        } else if (states.energy < 0.5f) {
+            float deficit = (0.5f - states.energy);
+            float rate = deficit * 0.08f * seconds;
+            states.health = std::max(0.0f, states.health - rate);
+            states.happiness = std::max(0.0f, states.happiness - rate);
         }
 
-        // 3️⃣ HEALTH и HAPPINESS — зависят от Energy (каскадная деградация)
-        // Только энергия может "питать" здоровье и счастье
-        
-        if (states.energy < 0.2f) {
-            // 🔴 КРИТИЧНЫЙ уровень энергии (< 20%)
-            // Health и Happiness деградируют БЫСТРО
-            float energy_critical = (0.2f - states.energy);  // 0.0 - 0.2
-            float degrade_rate = energy_critical * 0.1f * seconds;  // высокая скорость
-            
-            states.health = std::max(0.0f, states.health - degrade_rate);
-            states.happiness = std::max(0.0f, states.happiness - degrade_rate);
+        // Восстановление Health/Happiness при хорошей Energy
+        if (states.energy > 0.6f) {
+            float recovery = 0.04f * seconds;  // Плавное восстановление
+            states.health = std::min(1.0f, states.health + recovery);
+            states.happiness = std::min(1.0f, states.happiness + recovery);
         }
-        else if (states.energy < 0.5f) {
-            // ⚠️ НИЗКИЙ уровень энергии (20-50%)
-            // Health и Happiness деградируют медленно
-            float energy_deficit = (0.5f - states.energy);  // 0.0 - 0.3
-            float degrade_rate = energy_deficit * 0.03f * seconds;  // средняя скорость
-            
-            states.health = std::max(0.0f, states.health - degrade_rate);
-            states.happiness = std::max(0.0f, states.happiness - degrade_rate);
-        }
-        // Если Energy >= 0.5f: Health и Happiness НЕ деградируют (защита)
 
-        // 4️⃣ SOCIAL и CURIOSITY — вторичный уровень (деградируют последними)
-        // Они зависят от Health И/ИЛИ Happiness
-        
-        if (states.health < 0.6f || states.happiness < 0.6f) {
-            // Если хотя бы один параметр низкий — начинают падать
-            float degradation_factor = 0.0f;
-            
-            if (states.health < 0.6f) {
-                degradation_factor = std::max(degradation_factor, (0.6f - states.health));
-            }
-            if (states.happiness < 0.6f) {
-                degradation_factor = std::max(degradation_factor, (0.6f - states.happiness));
-            }
-            
-            // Плавная деградация Social и Curiosity
-            float social_degrade = degradation_factor * 0.015f * seconds;
-            float curiosity_degrade = degradation_factor * 0.015f * seconds;
-            
-            states.social = std::max(0.0f, states.social - social_degrade);
-            states.curiosity = std::max(0.0f, states.curiosity - curiosity_degrade);
+        // 4. Social и Curiosity — деградация при низких Health/Happiness
+        if (states.health < 0.5f || states.happiness < 0.5f) {
+            float factor = 0.0f;
+            if (states.health < 0.5f) factor = std::max(factor, 0.5f - states.health);
+            if (states.happiness < 0.5f) factor = std::max(factor, 0.5f - states.happiness);
+            float degrade = factor * 0.05f * seconds;  // Усилено
+            states.social = std::max(0.0f, states.social - degrade);
+            states.curiosity = std::max(0.0f, states.curiosity - degrade);
         }
-        // Если Health >= 0.6f И Happiness >= 0.6f: Social/Curiosity защищены
 
-        // Обновляем время
+        // Восстановление Social/Curiosity при хороших Health/Happiness
+        if (states.health > 0.7f && states.happiness > 0.7f) {
+            float recovery = 0.03f * seconds;
+            states.social = std::min(1.0f, states.social + recovery);
+            states.curiosity = std::min(1.0f, states.curiosity + recovery);
+        }
+
         states.time += time_delta / 1000;
         states.age += time_delta / 1000;
+
+        ESP_LOGD(TAG, "UPDATE: hunger %.3f->%.3f, energy %.3f->%.3f, health %.3f->%.3f, happiness %.3f->%.3f",
+                 old_hunger, states.hunger, old_energy, states.energy, old_health, states.health, old_happiness, states.happiness);
 
         last_update_time = current_time;
     }
@@ -147,6 +126,10 @@ void InternalState::update() {
 
 bool InternalState::perform_action(const char* action) {
     int action_index = -1;
+    float old_hunger = states.hunger;
+    float old_energy = states.energy;
+    float old_health = states.health;
+    float old_happiness = states.happiness;
 
     // Определяем индекс действия
     if (strcmp(action, "feed") == 0) action_index = 0;
@@ -159,23 +142,26 @@ bool InternalState::perform_action(const char* action) {
 
     if (action_index >= 0) {
         ActionEffect effect = action_effects[action_index];
+        
+        ESP_LOGD(TAG, "ACTION START: %s, hunger=%.3f, energy=%.3f, health=%.3f, happiness=%.3f",
+                 action, old_hunger, old_energy, old_health, old_happiness);
 
         // Проверяем, достаточно ли энергии для выполнения действия
         float energy_cost = 0.0f;
         if (strcmp(action, "explore") == 0) {
-            energy_cost = 0.15f;  // explore требует энергию
+            energy_cost = 0.10f;  // explore требует энергию
         } else if (strcmp(action, "play") == 0) {
-            energy_cost = 0.1f;   // play требует энергию
+            energy_cost = 0.12f;   // play требует энергию
         } else if (strcmp(action, "socialize") == 0) {
-            energy_cost = 0.05f;  // socialize требует энергию
+            energy_cost = 0.08f;  // socialize требует энергию
         } else if (strcmp(action, "heal") == 0) {
-            energy_cost = 0.03f;  // heal требует минимум энергии
+            energy_cost = 0.05f;  // heal требует минимум энергии
         } else if (strcmp(action, "rest") == 0) {
-            energy_cost = 0.0f;   // rest НЕ требует энергию, но конвертирует Hunger → Energy
+            energy_cost = 0.02f;   // rest требует немного энергии
         } else if (strcmp(action, "feed") == 0) {
-            energy_cost = 0.01f;  // feed требует минимум энергии
+            energy_cost = 0.0f;   // feed НЕ требует энергию, оно даёт энергию
         } else if (strcmp(action, "wait") == 0) {
-            energy_cost = 0.0f;   // wait НЕ требует энергию
+            energy_cost = 0.01f;   // wait требует минимальную энергию
         }
 
         // Проверяем, достаточно ли энергии для действия
@@ -183,20 +169,68 @@ bool InternalState::perform_action(const char* action) {
             return false; // Действие не выполняется
         }
 
+        // 🔑 СПЕЦИАЛЬНАЯ ЛОГИКА ДЛЯ FEED: увеличивает Hunger и косвенно Energy
+        if (action_index == 0) { // feed
+            // Логируем начальные значения для отладки
+            float old_hunger = states.hunger;
+            float old_energy = states.energy;
+            
+            // При кормлении увеличиваем Hunger (сытость)
+            // Используем стандартную логику, но с улучшенной проверкой
+            float new_hunger = std::min(1.0f, states.hunger + effect.hunger);
+            
+            // Проверка на аномальное увеличение (но не слишком строгая)
+            if (new_hunger > states.hunger + 0.2f) {
+                ESP_LOGE(TAG, "WARNING: Hunger increased too much! old=%.3f, new=%.3f, delta=%.3f",
+                         states.hunger, new_hunger, new_hunger - states.hunger);
+                // Ограничиваем рост
+                new_hunger = states.hunger + 0.2f;
+            }
+            
+            states.hunger = new_hunger;
+            
+            // Feed также увеличивает Energy
+            float new_energy = std::min(1.0f, states.energy + effect.energy);
+            
+            // Проверка на аномальное увеличение
+            if (new_energy > states.energy + 0.2f) {
+                ESP_LOGE(TAG, "WARNING: Energy increased too much! old=%.3f, new=%.3f, delta=%.3f",
+                         states.energy, new_energy, new_energy - states.energy);
+                // Ограничиваем рост
+                new_energy = states.energy + 0.2f;
+            }
+            
+            states.energy = new_energy;
+            
+            // Применяем остальные эффекты feed
+            states.happiness = std::min(1.0f, states.happiness + effect.happiness);
+            states.health = std::min(1.0f, states.health + effect.health);
+            states.social = std::min(1.0f, std::max(0.0f, states.social + effect.social));
+            states.curiosity = std::min(1.0f, std::max(0.0f, states.curiosity + effect.curiosity));
+            
+            // Логируем изменения для отладки
+            ESP_LOGD(TAG, "FEED action: hunger %.3f->%.3f (+%.3f), energy %.3f->%.3f (+%.3f)",
+                     old_hunger, states.hunger, states.hunger - old_hunger,
+                     old_energy, states.energy, states.energy - old_energy);
+        }
         // 🔑 СПЕЦИАЛЬНАЯ ЛОГИКА ДЛЯ REST: конвертирует Hunger → Energy
-        if (action_index == 3) { // rest
-            // Rest не СОЗДАЁТ энергию, а конвертирует голод в энергию
-            // Но это работает ТОЛЬКО если есть энергия от еды (Hunger > 0)
+        else if (action_index == 3) { // rest
+            float old_hunger = states.hunger;
+            float old_energy = states.energy;
+            
+            // Rest помогает организму восстановиться, но НЕ увеличивает Hunger напрямую
+            // Он может немного восстановить Energy за счёт имеющихся ресурсов
             if (states.hunger > 0.1f) {
-                // Конвертируем часть Hunger в Energy
-                float conversion_rate = 0.02f;  // преобразуем до 2% за действие
-                float hunger_to_convert = states.hunger * conversion_rate;
+                // При достаточном уровне Hunger: можно восстановить немного Energy
+                // Используем безопасную конверсию: небольшая часть Hunger может преобразоваться в Energy
+                float recovery_amount = std::min(0.05f, states.hunger * 0.1f); // Максимум 5% или 10% от текущего Hunger
                 
-                // Уменьшаем Hunger
-                states.hunger = std::max(0.0f, states.hunger - hunger_to_convert);
+                // Уменьшаем Hunger на небольшую величину (не увеличиваем!)
+                states.hunger = std::max(0.0f, states.hunger - recovery_amount);
                 
-                // Увеличиваем Energy (но не более максимума)
-                states.energy = std::min(1.0f, states.energy + hunger_to_convert);
+                // Увеличиваем Energy (но не более максимально возможного прироста)
+                float energy_recovery = recovery_amount * 0.7f; // 70% эффективность восстановления
+                states.energy = std::min(1.0f, states.energy + energy_recovery);
                 
                 // Применяем остальные эффекты rest (немного счастья, здоровья)
                 states.happiness = std::min(1.0f, states.happiness + effect.happiness);
@@ -204,28 +238,52 @@ bool InternalState::perform_action(const char* action) {
                 states.social = std::min(1.0f, std::max(0.0f, states.social + effect.social));
                 states.curiosity = std::min(1.0f, std::max(0.0f, states.curiosity + effect.curiosity));
             } else {
-                // ❌ Нет энергии от еды (Hunger ≈ 0) — rest практически ничего не даёт
+                // ❌ Нет энергии от еды (Hunger ≤ 0.1) — rest даёт минимальный эффект
+                // Вместо этого может немного восстановиться Energy за счёт минимальных запасов
+                // Но Hunger не увеличивается!
+                float minimal_recovery = 0.0f; // Убрана магическая энергия
+                states.energy = std::min(1.0f, states.energy + minimal_recovery);
+                
                 // Слабый эффект счастья и здоровья
-                states.happiness = std::min(1.0f, states.happiness + effect.happiness * 0.2f);
-                states.health = std::min(1.0f, states.health + effect.health * 0.2f);
+                states.happiness = std::min(1.0f, states.happiness + effect.happiness * 0.1f);
+                states.health = std::min(1.0f, states.health + effect.health * 0.1f);
             }
-        } 
+            
+            ESP_LOGD(TAG, "REST action: hunger %.3f->%.3f (%+.3f), energy %.3f->%.3f (%+.3f)",
+                     old_hunger, states.hunger, states.hunger - old_hunger,
+                     old_energy, states.energy, states.energy - old_energy);
+        }
         else {
             // СТАНДАРТНАЯ ЛОГИКА для остальных действий
-            // Hunger — для feed увеличиваем к 1.0 (насыщение)
-            if (action_index == 0) { // feed
-                states.hunger = std::min(1.0f, states.hunger + effect.hunger);
-            } else {
-                // Для других действий: изменяем Hunger в зависимости от эффекта
-                states.hunger = std::max(0.0f, std::min(1.0f, states.hunger + effect.hunger));
-            }
-
-            // Применяем эффекты остальных параметров
+            // Для всех действий, кроме feed и rest, применяем эффекты напрямую
+            
+            // Применяем эффекты параметров, учитывая энергетические затраты
             states.happiness = std::min(1.0f, std::max(0.0f, states.happiness + effect.happiness));
             states.health = std::min(1.0f, std::max(0.0f, states.health + effect.health));
             states.energy = std::min(1.0f, std::max(0.0f, states.energy + effect.energy - energy_cost));
             states.social = std::min(1.0f, std::max(0.0f, states.social + effect.social));
             states.curiosity = std::min(1.0f, std::max(0.0f, states.curiosity + effect.curiosity));
+            
+            // Для действий, кроме feed, Hunger может немного уменьшиться
+            states.hunger = std::max(0.0f, states.hunger + effect.hunger);
+        }
+
+        // ДОБАВЛЕННЫЙ ЛОГ: финальные значения после действия
+        ESP_LOGD(TAG, "ACTION END: %s, hunger=%.3f->%.3f (%+.3f), energy=%.3f->%.3f (%+.3f), health=%.3f->%.3f (%+.3f), happiness=%.3f->%.3f (%+.3f)",
+                 action, old_hunger, states.hunger, states.hunger - old_hunger,
+                 old_energy, states.energy, states.energy - old_energy,
+                 old_health, states.health, states.health - old_health,
+                 old_happiness, states.happiness, states.happiness - old_happiness);
+
+        // ДОБАВЛЕННАЯ ПРОВЕРКА: защита от аномальных изменений (но не слишком строгая)
+        if (strcmp(action, "feed") != 0 && states.hunger > old_hunger + 0.1f) {
+            ESP_LOGW(TAG, "WARNING: Hunger increased unexpectedly for action %s! delta=%.3f", action, states.hunger - old_hunger);
+            // Не восстанавливаем значение, просто логируем
+        }
+        
+        if (strcmp(action, "rest") != 0 && states.energy > old_energy + 0.1f) {
+            ESP_LOGW(TAG, "WARNING: Energy increased unexpectedly for action %s! delta=%.3f", action, states.energy - old_energy);
+            // Не восстанавливаем значение, просто логируем
         }
 
         normalize_states();
@@ -267,7 +325,7 @@ uint32_t InternalState::get_critical_states() const {
 const char* InternalState::get_priority_action() const {
     uint32_t critical = get_critical_states();
 
-    if (critical & (1 << 0)) return "feed";      // hungry (Hunger < 0.2)
+    if (critical & (1 << 0)) return "rest";      // hungry (Hunger < 0.2) - rest to recover energy instead of auto-feed
     if (critical & (1 << 1)) return "heal";      // sick (Health < 0.3)
     if (critical & (1 << 2)) return "rest";      // tired (Energy < 0.2)
     if (critical & (1 << 3)) return "play";      // sad (Happiness < 0.2)
@@ -296,10 +354,8 @@ void InternalState::check_level_up() {
         states.level++;
         // Level up notification
 
-        // Бонус за уровень
+        // Бонус за уровень - только здоровье (энергия и счастье зависят от других факторов)
         states.health = std::min(1.0f, states.health + 0.1f);
-        states.energy = std::min(1.0f, states.energy + 0.1f);
-        states.happiness = std::min(1.0f, states.happiness + 0.1f);
     }
 }
 
