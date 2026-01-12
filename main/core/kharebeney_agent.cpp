@@ -12,7 +12,7 @@ const char* KharebeneyAgent::TAG = "KharebeneyAgent";
 KharebeneyAgent::KharebeneyAgent() :
     step_count(0),
     current_action(nullptr),
-    last_update_time(esp_timer_get_time() / 100),
+    last_update_time(esp_timer_get_time() / 1000),  // Исправлено деление на 100 -> 1000
     save_interval(SAVE_INTERVAL),
     last_feed_time_ms(0)
 {
@@ -29,6 +29,9 @@ KharebeneyAgent::KharebeneyAgent() :
     global_search_cache.init();
     
     LOG_INFO("KharebeneyAgent initialized");
+    
+    // Выведем текущее состояние сразу после инициализации
+    internal_state.log_current_states();
 }
 
 const char* KharebeneyAgent::update() {
@@ -237,19 +240,17 @@ void KharebeneyAgent::handle_user_input(const char* command) {
 }
 
 bool KharebeneyAgent::offer_food(const char* food) {
-    if (!food) return false;
+    uint32_t now = esp_timer_get_time() / 1000;
 
-    uint32_t current_time_ms = esp_timer_get_time() / 1000;
-    if (last_feed_time_ms != 0 && current_time_ms - last_feed_time_ms < 5000) {
-        LOG_INFO("Offer food '%s' refused: cooldown active (last feed %u ms ago)", food, current_time_ms - last_feed_time_ms);
+    if (now - last_feed_time_ms < 8000) {  // 8 сек кулдаун
+        LOG_INFO("Feed on cooldown: %u ms left", 8000 - (now - last_feed_time_ms));
         return false;
     }
-
     const InternalStates* s = internal_state.get_states();
 
     // Refuse if already full (hunger >= 95% = 0.95)
     // Hunger: 1.0 = сыт, 0.0 = голодный
-    if (s->hunger >= 0.95f) {
+   if (s->hunger >= 0.95f) {
         LOG_INFO("Offer food '%s' refused: already full (hunger=%.2f)", food, s->hunger);
         return false;
     }
@@ -320,7 +321,7 @@ bool KharebeneyAgent::offer_food(const char* food) {
     
     internal_state.set_states(&ns);
 
-    last_feed_time_ms = current_time_ms;
+    last_feed_time_ms = now;
 
     LOG_INFO("Food accepted: %s (hunger and energy increased)", food);
     return true;
