@@ -287,13 +287,15 @@ LifecycleSystem::LifecycleSystem() : age(0), last_update(esp_timer_get_time() / 
 void LifecycleSystem::update() {
     uint32_t current_time = esp_timer_get_time() / 1000;
     uint32_t time_delta = current_time - last_update;
-    age += time_delta;
+    age += time_delta;  // age в миллисекундах
 
-    // Простая логика стадий
-    if (age < 100) stage = "newborn";
-    else if (age < 300) stage = "child";
-    else if (age < 600) stage = "teenager";
-    else if (age < 1000) stage = "adult";
+    // Простая логика стадий (пороги в секундах, age в ms → age/1000)
+    // newborn: 0-10 сек, child: 10-30 сек, teenager: 30-60 сек, adult: 60-100 сек, elder: 100+ сек
+    uint32_t age_sec = age / 1000;
+    if (age_sec < 10) stage = "newborn";
+    else if (age_sec < 30) stage = "child";
+    else if (age_sec < 60) stage = "teenager";
+    else if (age_sec < 100) stage = "adult";
     else stage = "elder";
 
     last_update = current_time;
@@ -302,9 +304,9 @@ void LifecycleSystem::update() {
 const LifecycleInfo LifecycleSystem::get_current_stage_info() const {
     LifecycleInfo info;
     info.stage_name = stage;
-    info.age = age;
-    info.biological_age = age / 10.0f;
-    info.maturity_level = std::min(1.0f, age / 1000.0f);
+    info.age = age / 1000;  // возраст в секундах (ИСПРАВЛЕНО: ms → sec)
+    info.biological_age = (age / 1000) / 10.0f;  // биологический возраст в секундах / 10
+    info.maturity_level = std::min(1.0f, (age / 1000) / 100.0f);  // полная зрелость за 100 секунд
     return info;
 }
 
@@ -347,6 +349,10 @@ void MemorySystem::store_memory(const char* action, const float* context, float 
     for (int i = 0; i < 6; ++i) {
         record.context[context_names[i]] = context[i];
     }
+
+    // Создаём комбинированный эмбеддинг для семантического поиска
+    std::string emotion_str = emotion ? emotion : "neutral";
+    record.embedding = EmbeddingConverter::combined_embedding(context, emotion_str, action);
 
     memories.push_back(record);
 }

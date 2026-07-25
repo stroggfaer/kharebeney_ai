@@ -52,7 +52,7 @@ void EmotionSystem::calculate_emotion_from_states(const InternalStates* states) 
     wellbeing += states->happiness * 0.25f;      // Счастье - 25%
     wellbeing += states->health * 0.25f;          // Здоровье - 25%
     wellbeing += states->energy * 0.20f;          // Энергия - 20%
-    wellbeing += (1.0f - states->hunger) * 0.15f; // Сытость (1-hunger) - 15%
+    wellbeing += states->hunger * 0.15f;          // Сытость (hunger) - 15% (ИСПРАВЛЕНО: убран инверс)
     wellbeing += states->social * 0.10f;          // Социальность - 10%
     wellbeing += states->curiosity * 0.05f;       // Любопытство - 5%
     
@@ -61,7 +61,7 @@ void EmotionSystem::calculate_emotion_from_states(const InternalStates* states) 
     float wellbeing_delta = wellbeing - previous_wellbeing;
     smoothed_wellbeing += wellbeing_delta * 0.05f; // Коэффициент 0.05 для очень плавных переходов
     smoothed_wellbeing = std::max(0.0f, std::min(1.0f, smoothed_wellbeing));
-    previous_wellbeing = wellbeing;
+    previous_wellbeing = smoothed_wellbeing; // ИСПРАВЛЕНО: сохраняем сглаженное значение
     
     // Рассчитываем целевую усталость и сглаживаем её отдельно
     float target_fatigue = 0.0f;
@@ -95,8 +95,8 @@ void EmotionSystem::calculate_emotion_from_states(const InternalStates* states) 
     
     // Корректировка от конкретных состояний (с гистерезисом)
     // Голод - порог повышен для плавного перехода
-    if (states->hunger > 0.7f) {
-        hunger_stress_intensity = std::min(0.3f, (states->hunger - 0.7f) / 0.3f * 0.3f);
+    if (states->hunger < 0.3f) {
+        hunger_stress_intensity = std::min(0.3f, (0.3f - states->hunger) / 0.3f * 0.3f);
         sadness_intensity = std::min(0.3f, sadness_intensity + 0.1f);
         neutral_intensity = std::max(0.1f, neutral_intensity - hunger_stress_intensity * 0.5f);
     }

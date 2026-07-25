@@ -38,6 +38,8 @@ private:
     ActionEffect action_effects[7]; // 7 действий
     uint32_t last_update_time;
     uint32_t update_interval;
+    float accumulated_time;  // для точного накопления времени
+    float accumulated_age;   // для точного накопления возраста
 
     static const char* TAG;
 

@@ -9,7 +9,9 @@
 
 const char* InternalState::TAG = "InternalState";
 
-InternalState::InternalState() {
+InternalState::InternalState() :
+    accumulated_time(0.0f),
+    accumulated_age(0.0f) {
     states.hunger = 1.0f;       // 100% при старте
     states.happiness = 1.0f;
     states.health = 1.0f;
@@ -57,61 +59,66 @@ void InternalState::update() {
         float hunger_decay = decay_rates[0] * seconds;
         states.hunger = std::max(0.0f, states.hunger - hunger_decay);
 
-        // 2. Energy — зависит от Hunger (очень замедленный дефицит)
+        // 2. Energy — свой собственный медленный decay + зависимость от Hunger
+        // Сначала базовый decay энергии (как у всех параметров)
+        float energy_decay = decay_rates[3] * seconds;  // DECAY_ENERGY = 0.00004/s
+        states.energy = std::max(0.0f, states.energy - energy_decay);
+        
+        // Дополнительный дефицит энергии от голода (значительно ослаблено)
         if (states.hunger < 0.2f) {
-            float deficit = (0.2f - states.hunger) * 0.005f * seconds;  // Значительно замедлено
+            float deficit = (0.2f - states.hunger) * 0.0005f * seconds;  // БЫЛО 0.005 → СТАЛО 0.0005
             states.energy = std::max(0.0f, states.energy - deficit);
         } else if (states.hunger < 0.4f) {
-            float deficit = (0.4f - states.hunger) * 0.003f * seconds;  // Значительно замедлено
+            float deficit = (0.4f - states.hunger) * 0.0003f * seconds;  // БЫЛО 0.003 → СТАЛО 0.0003
             states.energy = std::max(0.0f, states.energy - deficit);
         } else if (states.hunger < 0.7f) {
-            float deficit = (0.7f - states.hunger) * 0.001f * seconds;  // Значительно замедлено
+            float deficit = (0.7f - states.hunger) * 0.0001f * seconds;  // БЫЛО 0.001 → СТАЛО 0.0001
             states.energy = std::max(0.0f, states.energy - deficit);
         }
 
-        // 3. Health и Happiness — деградация при низкой Energy (очень замедлено)
+        // 3. Health и Happiness — НЕ зависят напрямую от Energy
+        // Вместо этого у них свой базовый decay (медленный)
+        float health_decay = decay_rates[2] * seconds;   // DECAY_HEALTH = 0.00002/s
+        float happiness_decay = decay_rates[1] * seconds; // DECAY_HAPPINESS = 0.00003/s
+        states.health = std::max(0.0f, states.health - health_decay);
+        states.happiness = std::max(0.0f, states.happiness - happiness_decay);
+        
+        // Дополнительная деградация ТОЛЬКО при критически низкой энергии
         if (states.energy <= 0.0f) {
-            float rate = 0.002f * seconds;  // Очень замедлено
-            states.health = std::max(0.0f, states.health - rate);
-            states.happiness = std::max(0.0f, states.happiness - rate);
-        } else if (states.energy < 0.2f) {
-            float deficit = (0.2f - states.energy);
-            float rate = deficit * 0.001f * seconds;  // Очень замедлено
-            states.health = std::max(0.0f, states.health - rate);
-            states.happiness = std::max(0.0f, states.happiness - rate);
-        } else if (states.energy < 0.5f) {
-            float deficit = (0.5f - states.energy);
-            float rate = deficit * 0.0005f * seconds;  // Очень замедлено
-            states.health = std::max(0.0f, states.health - rate);
-            states.happiness = std::max(0.0f, states.happiness - rate);
+            float critical_rate = 0.0005f * seconds;  // 0.05% в секунду
+            states.health = std::max(0.0f, states.health - critical_rate);
+            states.happiness = std::max(0.0f, states.happiness - critical_rate);
         }
 
         // Восстановление Health/Happiness при хорошей Energy
         if (states.energy > 0.6f) {
-            float recovery = 0.04f * seconds;
+            float recovery = 0.002f * seconds;  // 0.2% в секунду
             states.health = std::min(1.0f, states.health + recovery);
             states.happiness = std::min(1.0f, states.happiness + recovery);
         }
 
-        // 4. Social и Curiosity — деградация при низких Health/Happiness
-        if (states.health < 0.5f || states.happiness < 0.5f) {
-            float factor = 0.0f;
-            if (states.health < 0.5f) factor = std::max(factor, 0.5f - states.health);
-            if (states.happiness < 0.5f) factor = std::max(factor, 0.5f - states.happiness);
-            float degrade = factor * 0.005f * seconds;  // Значительно замедлено
-            states.social = std::max(0.0f, states.social - degrade);
-            states.curiosity = std::max(0.0f, states.curiosity - degrade);
-        }
-
+        // 4. Social и Curiosity — свой базовый decay
+        float social_decay = decay_rates[4] * seconds;    // DECAY_SOCIAL = 0.00003/s
+        float curiosity_decay = decay_rates[5] * seconds; // DECAY_CURIOSITY = 0.00003/s
+        states.social = std::max(0.0f, states.social - social_decay);
+        states.curiosity = std::max(0.0f, states.curiosity - curiosity_decay);
+        
         // Восстановление Social/Curiosity при хороших Health/Happiness
         if (states.health > 0.7f && states.happiness > 0.7f) {
-            float recovery = 0.03f * seconds;
+            float recovery = 0.001f * seconds;  // 0.1% в секунду
             states.social = std::min(1.0f, states.social + recovery);
             states.curiosity = std::min(1.0f, states.curiosity + recovery);
         }
 
-        states.time += time_delta / 1000;
-        states.age += time_delta / 1000;
+    // Накапливаем time и age в секундах с помощью float, чтобы не терять доли секунд
+    // time_delta в ms, делим на 1000.0f чтобы получить секунды с плавающей точкой
+    this->accumulated_time += time_delta / 1000.0f;
+    this->accumulated_age += time_delta / 1000.0f;
+    states.time = (uint32_t)this->accumulated_time;
+    states.age = (uint32_t)this->accumulated_age;
+        
+        // Проверяем повышение уровня
+        check_level_up();
 
         // Вычисляем реальные значения для логирования с учетом временного интервала
         float real_decay_hunger = (old_hunger - states.hunger) / seconds;
@@ -188,21 +195,15 @@ bool InternalState::perform_action(const char* action) {
             ESP_LOGD(TAG, "FEED action: hunger %.3f->%.3f (+%.3f), energy %.3f->%.3f (+%.3f)",
                      old_hunger, states.hunger, states.hunger - old_hunger,
                      old_energy, states.energy, states.energy - old_energy);
-        } else if (action_index == 3) { // rest
-            if (states.hunger > 0.1f) {
-                float recovery_amount = std::min(0.10f, states.hunger * 0.2f);
-                states.hunger = std::max(0.0f, states.hunger - recovery_amount);
-                float energy_recovery = recovery_amount * 0.9f;
-                states.energy = std::min(1.0f, states.energy + energy_recovery);
-                
-                states.happiness = std::min(1.0f, states.happiness + effect.happiness);
-                states.health = std::min(1.0f, states.health + effect.health);
-                states.social = std::min(1.0f, std::max(0.0f, states.social + effect.social));
-                states.curiosity = std::min(1.0f, std::max(0.0f, states.curiosity + effect.curiosity));
-            } else {
-                states.happiness = std::min(1.0f, states.happiness + effect.happiness * 0.1f);
-                states.health = std::min(1.0f, states.health + effect.health * 0.1f);
-            }
+        } else if (action_index == 3) { // rest (ИСПРАВЛЕНО: rest больше не уменьшает hunger)
+            // Восстанавливаем энергию напрямую, не трогая hunger
+            float energy_recovery = std::min(0.15f, effect.energy + 0.05f);
+            states.energy = std::min(1.0f, states.energy + energy_recovery);
+            
+            states.happiness = std::min(1.0f, states.happiness + effect.happiness);
+            states.health = std::min(1.0f, states.health + effect.health);
+            states.social = std::min(1.0f, std::max(0.0f, states.social + effect.social));
+            states.curiosity = std::min(1.0f, std::max(0.0f, states.curiosity + effect.curiosity));
             
             ESP_LOGD(TAG, "REST action: hunger %.3f->%.3f (%+.3f), energy %.3f->%.3f (%+.3f)",
                      old_hunger, states.hunger, states.hunger - old_hunger,
@@ -449,12 +450,12 @@ void InternalState::log_current_states() const {
     // Логирование Decay Rates
     ESP_LOGI(TAG, "");
     ESP_LOGI(TAG, "=== Decay Rates (per second) ===");
-    ESP_LOGI(TAG, "Hunger:    -%.4f/s (decreases)", decay_rates[0]);
-    ESP_LOGI(TAG, "Happiness: -%.4f/s (depends on Energy)", decay_rates[1]);
-    ESP_LOGI(TAG, "Health:    -%.4f/s (depends on Energy)", decay_rates[2]);
-    ESP_LOGI(TAG, "Energy:    -%.4f/s (depends on Hunger)", decay_rates[3]);
-    ESP_LOGI(TAG, "Social:    -%.4f/s (depends on Health/Happiness)", decay_rates[4]);
-    ESP_LOGI(TAG, "Curiosity: -%.4f/s (depends on Health/Happiness)", decay_rates[5]);
+    ESP_LOGI(TAG, "Hunger:    -%.4f/s (base decay)", decay_rates[0]);
+    ESP_LOGI(TAG, "Happiness: -%.4f/s (base decay, +crit if energy=0)", decay_rates[1]);
+    ESP_LOGI(TAG, "Health:    -%.4f/s (base decay, +crit if energy=0)", decay_rates[2]);
+    ESP_LOGI(TAG, "Energy:    -%.4f/s (base decay, +extra if hungry)", decay_rates[3]);
+    ESP_LOGI(TAG, "Social:    -%.4f/s (base decay)", decay_rates[4]);
+    ESP_LOGI(TAG, "Curiosity: -%.4f/s (base decay)", decay_rates[5]);
 
     // Логирование Action Effects
     ESP_LOGI(TAG, "");

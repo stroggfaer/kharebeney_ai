@@ -37,11 +37,11 @@
 // Hunger: 0.00075f/s (до 10% за ~18 мин, до 0% за ~22 мин)
 // Health/Happiness/Energy зависят от цепочки
 #define DECAY_HUNGER    0.00005f    // Голод: ~333 минут до 0% (очень медленно)
-#define DECAY_HAPPINESS 0.00003f    // Счастье: ~55 минут до 0%
-#define DECAY_HEALTH    0.00002f    // Здоровье: ~833 минут до 0% (смерть не мгновенная)
-#define DECAY_ENERGY    0.00004f    // Энергия: ~416 минут до 0%
-#define DECAY_SOCIAL    0.00003f    // Социальность: ~555 минут до 0%
-#define DECAY_CURIOSITY 0.00003f    // Любопытство: ~555 минут до 0%
+#define DECAY_HAPPINESS 0.00003f    // Счастье: ~555 минут до 0% (зависит от Energy)
+#define DECAY_HEALTH    0.00002f    // Здоровье: ~833 минут до 0% (зависит от Energy)
+#define DECAY_ENERGY    0.00004f    // Энергия: ~416 минут до 0% (зависит от Hunger)
+#define DECAY_SOCIAL    0.00003f    // Социальность: ~555 минут до 0% (зависит от Health/Happiness)
+#define DECAY_CURIOSITY 0.00003f    // Любопытство: ~555 минут до 0% (зависит от Health/Happiness)
 
 // --- Настройки Q-learning ---
 #define Q_LEARNING_RATE 0.1f

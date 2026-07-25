@@ -389,50 +389,39 @@ bool LearningSystem::analyze_success(const char* action, const float* pre_states
               post_states[0], post_states[1], post_states[2], post_states[3], post_states[4], post_states[5]);
 
     // Определяем ожидаемый эффект действия
+    // Порядок состояний: hunger[0], happiness[1], health[2], energy[3], social[4], curiosity[5]
     if (strcmp(action, "feed") == 0) {
-        // Ожидаем улучшение голодного состояния (уменьшение Hunger)
+        // Ожидаем увеличение сытости (увеличение Hunger)
         float hunger_change = post_states[0] - pre_states[0];
-        bool success = hunger_change < -0.05f; // hunger уменьшился
+        bool success = hunger_change > 0.05f; // hunger увеличился (питомец стал сытее)
         LOG_DEBUG("ANALYZE SUCCESS: feed action - hunger change=%.3f, success=%d", hunger_change, success);
-        
-        // ДОБАВЛЕННАЯ ПРОВЕРКА: если Hunger увеличился, это ошибка!
-        if (hunger_change > 0.01f) {
-            LOG_ERROR("ANALYZE SUCCESS: CRITICAL ERROR - Hunger increased after feed action! change=%.3f", hunger_change);
-        }
-        
         return success;
     } else if (strcmp(action, "heal") == 0) {
-        // Ожидаем улучшение здоровья
-        float health_change = post_states[1] - pre_states[1];
+        // Ожидаем улучшение здоровья (health = states[2])
+        float health_change = post_states[2] - pre_states[2];
         bool success = health_change > 0.05f; // health увеличился
         LOG_DEBUG("ANALYZE SUCCESS: heal action - health change=%.3f, success=%d", health_change, success);
         return success;
     } else if (strcmp(action, "rest") == 0) {
-        // Ожидаем восстановление энергии
-        float energy_change = post_states[2] - pre_states[2];
+        // Ожидаем восстановление энергии (energy = states[3])
+        float energy_change = post_states[3] - pre_states[3];
         bool success = energy_change > 0.05f; // energy увеличился
         LOG_DEBUG("ANALYZE SUCCESS: rest action - energy change=%.3f, success=%d", energy_change, success);
-        
-        // ДОБАВЛЕННАЯ ПРОВЕРКА: если Energy увеличился слишком сильно, это может быть ошибкой
-        if (energy_change > 0.15f) {
-            LOG_ERROR("ANALYZE SUCCESS: CRITICAL ERROR - Energy increased too much after rest action! change=%.3f", energy_change);
-        }
-        
         return success;
     } else if (strcmp(action, "play") == 0) {
-        // Ожидаем улучшение счастья
-        float happiness_change = post_states[3] - pre_states[3];
+        // Ожидаем улучшение счастья (happiness = states[1])
+        float happiness_change = post_states[1] - pre_states[1];
         bool success = happiness_change > 0.05f; // happiness увеличился
         LOG_DEBUG("ANALYZE SUCCESS: play action - happiness change=%.3f, success=%d", happiness_change, success);
         return success;
     } else if (strcmp(action, "socialize") == 0) {
-        // Ожидаем улучшение социального состояния
+        // Ожидаем улучшение социального состояния (social = states[4])
         float social_change = post_states[4] - pre_states[4];
         bool success = social_change > 0.05f; // social увеличился
         LOG_DEBUG("ANALYZE SUCCESS: socialize action - social change=%.3f, success=%d", social_change, success);
         return success;
     } else if (strcmp(action, "explore") == 0) {
-        // Ожидаем улучшение любопытства
+        // Ожидаем улучшение любопытства (curiosity = states[5])
         float curiosity_change = post_states[5] - pre_states[5];
         bool success = curiosity_change > 0.05f; // curiosity увеличился
         LOG_DEBUG("ANALYZE SUCCESS: explore action - curiosity change=%.3f, success=%d", curiosity_change, success);

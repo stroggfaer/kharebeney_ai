@@ -137,45 +137,26 @@ const char* KharebeneyAgent::decide_enhanced() {
 
     LOG_DEBUG("DECISION: selected action=%s", action);
 
-    // Предотвращаем автоматическое выполнение feed - только вручную пользователем
-    if (strcmp(action, "feed") == 0) {
-        LOG_DEBUG("Feed action replaced with rest - manual only");
-        action = "rest";
-    }
-
     return action;
 }
 
 void KharebeneyAgent::act_enhanced(const char* action) {
     const InternalStates* pre_state = internal_state.get_states();
 
-    // Создаем эмбеддинг для предыдущего состояния
-    Embedding pre_embedding = EmbeddingConverter::states_to_embedding((const float*)pre_state);
-
     // Выполняем действие
     bool action_success = internal_state.perform_action(action);
 
     const InternalStates* post_state = internal_state.get_states();
 
-    // Создаем эмбеддинг для последующего состояния
-    Embedding post_embedding = EmbeddingConverter::states_to_embedding((const float*)post_state);
-
     // Рассчитываем важность для памяти
     float importance = calculate_memory_importance(action, pre_state, post_state);
 
-    // Записываем в память
+    // Записываем в память (с полной информацией, включая эмбеддинг)
     const LifecycleInfo lifecycle_info = lifecycle_system.get_current_stage_info();
     const Emotion* emotion = emotion_system.get_current_emotion();
 
     memory_system.store_memory(action, (const float*)pre_state, importance,
                                emotion ? emotion->name.c_str() : "neutral", &lifecycle_info);
-
-    // Создаем комбинированный эмбеддинг для хранения в памяти
-    std::string emotion_str = emotion ? emotion->name.c_str() : "neutral";
-    Embedding combined_embedding = EmbeddingConverter::combined_embedding((const float*)pre_state, emotion_str, action);
-
-    // Записываем эмбеддинги в систему памяти для семантического поиска
-    memory_system.store_embedding(action, pre_embedding, post_embedding, combined_embedding, importance);
 
     // Записываем в базу знаний
     knowledge_base.record_action(action, (const float*)pre_state, (const float*)post_state);
@@ -275,44 +256,19 @@ bool KharebeneyAgent::offer_food(const char* food) {
              initial_energy, after_feed_energy, after_feed_energy - initial_energy);
     
     // Food specific effects (дополнительные эффекты от разных видов еды)
-    // НЕ увеличиваем energy напрямую - это делается через perform_action("feed")
+    // НЕ увеличиваем hunger/energy напрямую - это уже сделано через perform_action("feed")
     // Только изменяем happiness, health и dirty для разных видов еды
     std::string f(food);
     
     if (f == "tea") {
         ns.happiness = std::min(1.0f, ns.happiness + 0.03f);
-        // Energy уже увеличена через perform_action("feed")
     } else if (f == "kasha" || f == "soup") {
-        // Теплая еда дает дополнительное насыщение, но теперь ограничиваем это изменение
-        // для предотвращения аномального поведения системы
-        float hunger_increase = 0.1f;  // 10% увеличение
-        
-        // Убедимся, что мы не увеличиваем hunger больше, чем положено
-        // и контролируем, чтобы не было аномального увеличения
-        ns.hunger = std::min(1.0f, ns.hunger + hunger_increase);
-        
-        // Также добавим дополнительную проверку: если начальный hunger был низким,
-        // то ограничим максимальное значение, чтобы избежать резких скачков
-        if (initial_hunger < 0.2f) {
-            // Если питомец был голоден, ограничиваем максимальный hunger после еды
-            ns.hunger = std::min(ns.hunger, std::min(0.5f, initial_hunger + 0.3f));
-        }
-        
+        // Теплая еда дает дополнительное счастье (ИСПРАВЛЕНО: убрано двойное увеличение hunger)
         ns.happiness = std::min(1.0f, ns.happiness + 0.05f);
-        // Energy уже увеличена через perform_action("feed")
     } else if (f == "candies" || f == "candy" || f == "конфеты") {
         ns.happiness = std::min(1.0f, ns.happiness + 0.15f);
         ns.health = std::max(0.0f, ns.health - 0.05f); // sweets harm health a bit
         ns.dirty = 1; // sweets may cause 'poop'
-        // Energy уже увеличена через perform_action("feed")
-    }
-    
-    // Additional validation to prevent anomalous increases
-    if (ns.hunger < after_feed_hunger) {
-        // This should never happen, but just in case
-        ESP_LOGW(TAG, "WARNING: Final hunger (%.3f) is less than after-feed hunger (%.3f)",
-                 ns.hunger, after_feed_hunger);
-        ns.hunger = after_feed_hunger;
     }
     
     // Log the changes for debugging
